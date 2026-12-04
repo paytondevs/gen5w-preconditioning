@@ -372,9 +372,12 @@ name on the exact NEEV CA 260903 identity with the original 800 ms hold.
 callback and array layout as the other profiles. As a new device, the warm
 notice uses 21°C / 70°F and the pending timeout is two minutes.
 
-**Not tested in the car:** this profile comes from the porting kit report alone.
-Start/Stop, the TUNE shortcut and the battery reading have not been run on this
-car yet.
+**On the car (2026-12-04):** a build of this profile was installed on the
+reporting car and tested parked. The head unit's firmware was accepted, the
+battery temperature reading showed a sensible value, a manual **Start** and
+**Stop** both worked, and holding TUNE opened Launchpad. The porting kit report
+remains the source for the interface evidence above; the car test confirms the
+profile on the car, not the transaction table.
 
 No report, firmware, raw logs, or disassembly are included.
 
