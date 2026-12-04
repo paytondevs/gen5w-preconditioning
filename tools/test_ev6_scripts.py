@@ -52,6 +52,7 @@ class Ev6ScriptsTest(unittest.TestCase):
                                "daudio_wp_daudioplus_neev23_us")
         ioniq6_ceev_us = "daudio_wp_daudioplus_ceev_us"
         ev6_cvev_kr = "daudio_wp_daudioplus_cvev_kr"
+        ioniq5_neev_ca = "daudio_wp_daudioplus_neev_ca"
         cases = [
             ("wp_daudioplus_cvev_us", "CVEV.USA.0000.V015.012.260507", "19", ev6),
             ("wp_daudioplus_cvev_us", "CVEV.USA.0000.V014.011.251120", "19", ev6),
@@ -86,6 +87,13 @@ class Ev6ScriptsTest(unittest.TestCase):
             ("wp_daudioplus_neev_us", "NEEV.USA.0000.V016.010.260903", "20", ioniq5_neev23_us),
             ("wp_daudioplus_neev23_us", "NEEV.USA.0000.V016.010.260903", "19", ioniq5_neev23_us),
             ("wp_daudioplus_cvev_us", "NEEV.USA.0000.V016.010.260903", "19", ioniq5_neev23_us),
+            # NEEV CA 260903: a new device whose framework files match NEEV23 US 260903.
+            ("wp_daudioplus_neev_ca", "NEEV.CAN.0000.V016.010.260903", "19", ioniq5_neev_ca),
+            ("wp_daudioplus_neev_ca", "NEEV.CAN.S5W_M.V016.010.260903", "19", ioniq5_neev23_us),
+            ("wp_daudioplus_neev_ca", "NEEV.CAN.0000.V016.010.260903", "20", ioniq5_neev23_us),
+            ("wp_daudioplus_neev_ca_knob", "NEEV.CAN.0000.V016.010.260903", "19", ioniq5_neev23_us),
+            ("wp_daudioplus_neev_us", "NEEV.CAN.0000.V016.010.260903", "19", ioniq5_neev23_us),
+            ("wp_daudioplus_neev_ca", "NEEV.USA.0000.V016.010.260903", "19", ioniq5_neev23_us),
             ("wp_daudioplus_ceev_us", "CEEV.USA.0000.V015.012.260507", "19", ioniq6_ceev_us),
             ("wp_daudioplus_ceev_us", "CEEV.USA.S5W_M.V015.012.260507", "19", ioniq5_neev23_us),
             ("wp_daudioplus_ceev_us", "other", "19", ioniq5_neev23_us),
