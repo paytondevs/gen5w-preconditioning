@@ -12,6 +12,7 @@ Launchpad only works on the exact cars and head-unit software versions below. Yo
 | --- | --- | --- | --- | --- | --- | --- |
 | Hyundai IONIQ 5 | 2023–2024 | US | NEEV23 (`wp_daudioplus_neev23_us`) | ✅ | ✅ | ✅ supported |
 | Hyundai IONIQ 5 | 2022 | US | NEEV (`wp_daudioplus_neev_us`) | ⚠️ see below | ✅ | ✅ supported |
+| Hyundai IONIQ 5 | 2022 | CA | NEEV CA (`wp_daudioplus_neev_ca`) | ✅ | ✅ | ✅ supported |
 
 ### older software versions
 
@@ -335,6 +336,48 @@ conditioning item; its dealer history records the battery conditioning update
 campaign (T9Q, 2023). The owner also reports that the car's own navigation-based
 preconditioning never ran on a sub-freezing trip with Winter Mode on and DC
 fast chargers as route stops. What 0 means is not established.
+
+No report, firmware, raw logs, or disassembly are included.
+
+### NEEV CA 260903 profile
+
+Vehicle: **CA 2022 Hyundai Ioniq 5 Preferred Long Range AWD**.
+
+The profile requires Android API 19, the NEEV CA device `wp_daudioplus_neev_ca`,
+and `ro.build.product=NEEV.CAN.0000.V016.010.260903` (build `KVT49L`; the
+settings screen shows `ro.build.product2`, `NEEV.CAN.S5W_M.V016.010.260903`). A
+read-only porting kit report (kit 2.0.0) collected on 2026-12-03 found both
+framework files byte-identical to the NEEV23 US 260903 profile above
+(`c52e0825…d1ff6a3be` and `bf17e682…bb4d9ec1`), so it requires those same two
+fingerprints. Only the device and the market in the software string differ from
+NEEV US 260903; the software string doesn't unlock the NEEV US device, and the
+NEEV US string doesn't unlock this one. The report shows `com.hkmc.micom.hev` /
+`com.hkmc.hev.IHEVService` and `com.hkmc.micom.bcm` / `com.hkmc.bcm.IBCMService`
+present, and every transaction Launchpad uses keeps its code: HEV 3
+`getHEVStatus`, 62 `setBattCondEvStation`, 65 `setBattCondRouteDis`, 66
+`setBattCondRemainTime`, and BCM 109 `getBattCondIndSta`. No command or enum
+remapping was made. Status reads use the same `getHEVStatus` ID arguments as the
+other profiles (94 enabled, 44 ready, 115 failure).
+
+**TUNE:** the same report, with the kit's 30-second capture running while TUNE
+was pressed in and released, recorded key 17 on the main
+`daudio_wp_daudioplus_neev_ca` input device (`likely_knob`; five holds, the
+longest 1.7 s), not on its `_can` or `_knob` devices. `knob.conf` selects that
+name on the exact NEEV CA 260903 identity with the original 800 ms hold.
+
+**Battery temperature:** the report shows `com.hkmc.micom.cluster` /
+`com.hkmc.cluster.IClusterService` present with an unchanged contract:
+`addNavigationClusterListener` 37, `requestBatteryInfoReq()` 109 and
+`removeNavigationClusterListener` 38. Launchpad reads it with the same listener
+callback and array layout as the other profiles. As a new device, the warm
+notice uses 21°C / 70°F and the pending timeout is two minutes.
+
+**On the car (2026-12-04):** a build of this profile was installed on the
+reporting car and tested parked. The head unit's firmware was accepted, the
+battery temperature reading showed a sensible value, a manual **Start** and
+**Stop** both worked, and holding TUNE opened Launchpad. The porting kit report
+remains the source for the interface evidence above; the car test confirms the
+profile on the car, not the transaction table.
 
 No report, firmware, raw logs, or disassembly are included.
 
