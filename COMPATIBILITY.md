@@ -2,7 +2,9 @@
 
 ## compatibility chart
 
-Launchpad only works on the exact cars and head-unit software versions below. Your head unit's **software version** is what decides it, not the model year.
+The cars and head-unit software versions below are **verified ports**: Launchpad recognizes them automatically, opens with no startup warning, and applies any vehicle-specific settings (TUNE shortcut, warm advisory threshold, and pending timeout). Your head unit's **software version** is what identifies a port, not the model year.
+
+**Other Gen5W vehicles and software versions can still try Launchpad.** On an unverified vehicle or firmware, Launchpad sends nothing to the car until you accept a first-startup warning (by holding the proceed button for 3 seconds) explaining that it may not work and, in extreme cases, may damage your vehicle. Once accepted, it won't prompt again unless the head unit's firmware changes. Every feature — preconditioning, live battery temperature, and scheduling — is available on unverified vehicles using the common Gen5W command and cluster interface (with the default 21°C / 70°F warm advisory and 2-minute pending timeout).
 
 **Finding your software version:** the car's settings show the full version, for example `NEEV23.USA.S5W_M.V015.011.260206`. The software version is the **last six digits** (`260206` here). Find the table for that number, then your car in it.
 
@@ -77,13 +79,13 @@ Launchpad only works on the exact cars and head-unit software versions below. Yo
 - **NEEV KR on 260902: TUNE shortcut ❌.** Holding TUNE doesn't open Launchpad on this head unit, because its porting kit report recorded no TUNE press. Preconditioning and battery temperature work as listed; open it from NEMESIS Manager instead, where it's on the home screen as **Precondition** (NEMESIS 1.16 or newer) or under **Packages → Precondition → Launch**. A porting kit report taken while holding TUNE would let us add the shortcut.
 - **NEEV US on 240822: preconditioning ⚠️, TUNE shortcut ❌.** On a 2021 IONIQ 5 AWD with this software, Launchpad recognizes the head unit, but **Start** stays unavailable: the car reports battery conditioning as off in its EV settings (raw 0), and the owner found no battery conditioning item in the EV settings, only Winter Mode, which was already on. Launchpad sends no command to the car in that state. Holding TUNE doesn't open Launchpad on this software, because its porting kit reports didn't confirm a TUNE hold; open it from NEMESIS Manager instead, as above. Battery temperature works as listed.
 - **Other model years with the same head unit and software** will probably work, but haven't been tested.
-- **Other software versions aren't supported yet.**
-- **On an unsupported car, nothing bad happens.** Launchpad checks the car before it enables **Start**. If it doesn't match a row above, preconditioning shows **Unavailable** and Launchpad never sends anything to the car.
+- **Unlisted vehicles and software versions** can still run Precondition after holding through the first-startup warning for 3 seconds (re-prompted if your head-unit firmware changes). Launchpad sends nothing to the car until you accept the warning.
+- **Overriding a disabled Start button:** if **Start** is disabled (for example on cars that report conditioning `raw 0` in EV settings or while not READY), you can hold **Start** for 3 seconds to force-send a manual request anyway.
 - **EV6 owners** can follow the [EV6 guide](EV6-QUICK-START.md). On the KR EV6 (260902) the pending timeout is two minutes and the warm notice is at 21°C / 70°F.
 
-## car not listed? run the vehicle porting kit
+## car not listed or needs a vehicle-specific fix? run the vehicle porting kit
 
-The vehicle porting kit is a USB drive that reads the details needed to add your car and saves them to a text file on the drive. **It's read-only:** it doesn't install anything, doesn't change any files on the car, and doesn't start preconditioning. It also works on cars that are already supported.
+The vehicle porting kit is a USB drive that reads the details needed to classify your car, add a TUNE shortcut, or fix vehicle-specific differences (like battery temperature or command codes) and saves them to a text file on the drive. **It's read-only:** it doesn't install anything, doesn't change any files on the car, and doesn't start preconditioning. It also works on cars that are already verified.
 
 You need [NEMESIS](README.md#1-install-nemesis) installed first, same as for Launchpad.
 

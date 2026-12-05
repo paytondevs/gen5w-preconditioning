@@ -101,6 +101,9 @@ public class PreconditioningScreenTest {
         assertEquals(PreconditioningSnapshot.UNKNOWN, controller.snapshot(2000).supported);
         car.readFails = false; car.unavailable = "Unsupported head-unit firmware"; controller.refresh(3000);
         assertEquals(PreconditioningSnapshot.FAIL, controller.snapshot(3000).supported);
+        car.unavailable = ""; car.verified = false; controller.refresh(4000);
+        assertEquals(PreconditioningSnapshot.UNVERIFIED, controller.snapshot(4000).supported);
+        assertEquals("Unverified", controller.snapshot(4000).supportedValue());
     }
     private static PreconditioningSnapshot snapshot(int ready, int enabled, int indicator) {
         return new PreconditioningSnapshot(PreconditioningSnapshot.State.IDLE, false, false, false, indicator, -1, 0, "",

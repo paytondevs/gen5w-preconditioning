@@ -66,7 +66,7 @@ public final class MainActivity extends Activity {
     private final List<Target> headerTargets = new ArrayList<>();
     private FocusUi ui;
     private LinearLayout menu;
-    private FrameLayout content;
+    private FrameLayout content, overlay;
     private Favorites favorites;
     private SharedPreferences prefs;
     private TileAdapter adapter;
@@ -76,13 +76,16 @@ public final class MainActivity extends Activity {
     private View copyRow;
     private TextView batteryMeta, scheduleMeta;
     /** Battery page. */
-    private TextView lowestValue, lowestUnit, lowestSub, highestText, statusPill, preconditionDetail, preconditionButton;
+    private TextView lowestValue, lowestUnit, lowestSub, highestText, statusPill, preconditionDetail;
+    private HoldButton preconditionButton, warningProceedButton;
     private TemperatureGauge gauge;
     private CountdownBar countdown;
     private TemperatureChart chart;
     private CheckMark summaryMark;
     private TextView summaryTitle, summaryText;
     private int buttonStyle;
+    private boolean warningVisible, warningAcceptedLocal, actionInFlight;
+    private PreconditioningSnapshot actionSnapshot;
     /** Schedule page. */
     private PreconditioningSchedule.Mode scheduleMode = PreconditioningSchedule.Mode.START_BY;
     private int scheduleMinute;
@@ -189,7 +192,8 @@ public final class MainActivity extends Activity {
                 scheduleLog = vehicleService.scheduleLog();
                 outsideC = vehicleService.outsideC();
             }
-            updatePreconditioningViews(); main.postDelayed(this, 1000);
+            updatePreconditioningViews();
+            main.postDelayed(this, vehicleService != null && !vehicleService.isProfileChecked() ? 100 : 1000);
         }
     };
 
@@ -198,6 +202,7 @@ public final class MainActivity extends Activity {
         setContentView(R.layout.activity_focus);
         menu = (LinearLayout) findViewById(R.id.focus_menu);
         content = (FrameLayout) findViewById(R.id.focus_content);
+        overlay = (FrameLayout) findViewById(R.id.focus_overlay);
         prefs = getSharedPreferences("launchpad", MODE_PRIVATE);
         favorites = new Favorites(this);
         adapter = new TileAdapter(getLayoutInflater(), favorites);
@@ -257,6 +262,8 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() {
         resumed = false; connectionEpoch++; main.removeCallbacks(connectionTick); main.removeCallbacks(signalsTick);
         main.removeCallbacks(preconditioningTick);
+        if (preconditionButton != null) preconditionButton.cancelHold();
+        if (warningProceedButton != null) warningProceedButton.cancelHold();
         if (receiverRegistered) { unregisterReceiver(wifiChanges); receiverRegistered = false; }
         if (splitObserved) { getContentResolver().unregisterContentObserver(splitChanges); splitObserved = false; }
         super.onPause();
@@ -275,6 +282,7 @@ public final class MainActivity extends Activity {
         if (next == palette) return;
         palette = next; ui = new FocusUi(this, palette); adapter.setUi(ui); applyWindowColors();
         rebuildPage();
+        if (warningVisible) buildWarningOverlay();
     }
     private void rebuildPage() {
         int knob = knobIndex; showPage(page);
@@ -289,17 +297,21 @@ public final class MainActivity extends Activity {
         boolean next = splitScreenOn();
         if (next == compact) return;
         compact = next; applySplitPadding(); rebuildPage();
+        if (warningVisible) buildWarningOverlay();
     }
     private void applySplitPadding() {
         View root = findViewById(R.id.focus_root);
         int right = compact ? SplitScreen.insetPx(getResources().getDisplayMetrics().widthPixels) : rightPadding;
         root.setPadding(root.getPaddingLeft(), root.getPaddingTop(), right, root.getPaddingBottom());
+        if (overlay != null) overlay.setPadding(0, 0, right, 0);
         LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) menu.getLayoutParams();
         params.width = ui.dp(compact ? 84 : 248); menu.setLayoutParams(params);
     }
     private void applyWindowColors() {
+        findViewById(R.id.focus_frame).setBackgroundColor(palette.background);
         findViewById(R.id.focus_root).setBackgroundColor(palette.background);
         findViewById(R.id.focus_rule).setBackgroundColor(palette.line);
+        if (overlay != null) overlay.setBackgroundColor(palette.background);
         getWindow().setBackgroundDrawable(new ColorDrawable(palette.background));
     }
     @Override protected void onNewIntent(Intent intent) {
@@ -310,6 +322,7 @@ public final class MainActivity extends Activity {
             && SystemClock.uptimeMillis() - resumedAt > 700) finish();
     }
     @Override public void onBackPressed() {
+        if (warningVisible) { finish(); return; }
         ScreenFlow.Page previous = ScreenFlow.back(page);
         if (previous == null) finish(); else showPage(previous);
     }
@@ -440,7 +453,16 @@ public final class MainActivity extends Activity {
         left.addView(gauge, new LinearLayout.LayoutParams(-1, ui.dp(40)));
         LinearLayout actions = ui.row(); actions.setGravity(Gravity.CENTER_VERTICAL);
         left.addView(actions, margins(new LinearLayout.LayoutParams(-1, ui.dp(64)), 0, 12));
-        preconditionButton = ui.primaryButton(languagePack.text("ui.text016", "Start"));
+        preconditionButton = ui.primaryHoldButton(languagePack.text("ui.text016", "Start"));
+        preconditionButton.setCountdownFormatter(new HoldButton.CountdownFormatter() {
+            @Override public String format(int seconds) {
+                return languagePack.format("ui.hold_countdown", "Hold · %1$ss", seconds);
+            }
+        });
+        preconditionButton.setOnHoldComplete(new Runnable() { @Override public void run() { forcePreconditioningAction(); } });
+        preconditionButton.setOnShortTap(new Runnable() { @Override public void run() {
+            toast(languagePack.text("ui.hold_override_hint", "Hold Start for 3 seconds to override"));
+        } });
         addTarget(preconditionButton, new Runnable() { @Override public void run() { preconditioningAction(); } });
         preconditionButton.setEnabled(false); preconditionButton.setAlpha(0.4f);
         actions.addView(preconditionButton, compact ? new LinearLayout.LayoutParams(0, -1, 1)
@@ -493,9 +515,82 @@ public final class MainActivity extends Activity {
         String action = preconditioning.canStop ? PreconditioningService.STOP
             : preconditioning.state == PreconditioningSnapshot.State.WARM
                 ? PreconditioningService.START_ANYWAY : PreconditioningService.START;
+        actionInFlight = true; actionSnapshot = preconditioning;
         startService(new Intent(this, PreconditioningService.class).setAction(action));
         // Serialize presses until the service publishes the result.
-        if (preconditionButton != null) preconditionButton.setEnabled(false);
+        if (preconditionButton != null) {
+            preconditionButton.setHoldMode(false, 0.4f);
+            preconditionButton.setEnabled(false); preconditionButton.setAlpha(0.4f);
+        }
+    }
+    private void forcePreconditioningAction() {
+        if (preconditioning.requested || preconditioning.canStart) return;
+        actionInFlight = true; actionSnapshot = preconditioning;
+        startService(new Intent(this, PreconditioningService.class).setAction(PreconditioningService.FORCE_START));
+        if (preconditionButton != null) {
+            preconditionButton.setHoldMode(false, 0.4f);
+            preconditionButton.setEnabled(false); preconditionButton.setAlpha(0.4f);
+        }
+    }
+    private void updateWarningOverlay() {
+        boolean needWarning = !warningAcceptedLocal && vehicleService != null && vehicleService.needsUnverifiedWarning();
+        if (needWarning && !warningVisible) {
+            warningVisible = true;
+            buildWarningOverlay();
+            overlay.setVisibility(View.VISIBLE);
+        } else if (!needWarning && warningVisible) {
+            hideWarningOverlay();
+        }
+    }
+    private void buildWarningOverlay() {
+        if (overlay == null) return;
+        overlay.removeAllViews();
+        overlay.setBackgroundColor(palette.background);
+        LinearLayout card = ui.card();
+        int padH = ui.dp(compact ? 24 : 36), padV = ui.dp(28);
+        card.setPadding(padH, padV, padH, padV);
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
+            compact ? FrameLayout.LayoutParams.MATCH_PARENT : ui.dp(740), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        int margin = ui.dp(compact ? 20 : 32);
+        cardParams.leftMargin = margin; cardParams.rightMargin = margin;
+        overlay.addView(card, cardParams);
+
+        TextView pill = ui.pill();
+        ui.setPill(pill, languagePack.text("warning.unverified_title", "Unverified vehicle"), palette.warm, palette.warmSoft);
+        card.addView(pill, new LinearLayout.LayoutParams(-2, ui.dp(34)));
+
+        TextView message = ui.text(languagePack.text("warning.unverified_body",
+            "This vehicle or firmware has not been verified with Precondition. It may not work and, in extreme cases, may damage your vehicle. Hold below for 3 seconds to proceed at your own risk."),
+            compact ? 17 : 19, palette.ink, Fonts.Weight.REGULAR);
+        message.setLineSpacing(0, 1.25f);
+        card.addView(message, margins(new LinearLayout.LayoutParams(-1, -2), 0, 18));
+
+        LinearLayout actions = ui.row(); actions.setGravity(Gravity.CENTER_VERTICAL);
+        card.addView(actions, margins(new LinearLayout.LayoutParams(-1, ui.dp(64)), 0, 26));
+
+        warningProceedButton = ui.cautionHoldButton(languagePack.text("warning.hold_proceed", "Hold 3s to proceed"));
+        warningProceedButton.setCountdownFormatter(new HoldButton.CountdownFormatter() {
+            @Override public String format(int seconds) {
+                return languagePack.format("ui.hold_countdown", "Hold · %1$ss", seconds);
+            }
+        });
+        warningProceedButton.setHoldMode(true, 1f);
+        warningProceedButton.setOnHoldComplete(new Runnable() { @Override public void run() { acceptUnverifiedWarning(); } });
+        actions.addView(warningProceedButton, new LinearLayout.LayoutParams(0, -1, 1));
+
+        TextView close = ui.secondaryButton(languagePack.text("ui.text000", "Close"), palette.muted);
+        clickable(close, new Runnable() { @Override public void run() { finish(); } });
+        actions.addView(close, margins(new LinearLayout.LayoutParams(-2, -1), 14, 0));
+    }
+    private void hideWarningOverlay() {
+        warningVisible = false;
+        if (warningProceedButton != null) { warningProceedButton.cancelHold(); warningProceedButton = null; }
+        if (overlay != null) { overlay.removeAllViews(); overlay.setVisibility(View.GONE); }
+    }
+    private void acceptUnverifiedWarning() {
+        warningAcceptedLocal = true;
+        hideWarningOverlay();
+        startService(new Intent(this, PreconditioningService.class).setAction(PreconditioningService.ACCEPT_UNVERIFIED));
     }
     /** The car is heating the pack: our request is active, or the car started it itself. */
     private boolean heating() {
@@ -505,6 +600,8 @@ public final class MainActivity extends Activity {
     private boolean scheduleArmed() { return schedule != null && !preconditioning.requested; }
 
     private void updatePreconditioningViews() {
+        if (actionInFlight && preconditioning != actionSnapshot) { actionInFlight = false; actionSnapshot = null; }
+        updateWarningOverlay();
         long now = SystemClock.elapsedRealtime();
         long wall = WallClock.now();
         boolean twentyFourHour = DateFormat.is24HourFormat(this);
@@ -644,17 +741,35 @@ public final class MainActivity extends Activity {
         }
 
         boolean warm = preconditioning.state == PreconditioningSnapshot.State.WARM;
-        preconditionButton.setText(warm ? languagePack.text("ui.text014", "Start anyway") : preconditioning.requested ? languagePack.text("ui.text015", "Stop") : languagePack.text("ui.text016", "Start"));
+        preconditionButton.setRestingLabel(warm ? languagePack.text("ui.text014", "Start anyway") : preconditioning.requested ? languagePack.text("ui.text015", "Stop") : languagePack.text("ui.text016", "Start"));
         preconditionButton.setContentDescription(warm ? languagePack.text("ui.text017", "Start preconditioning anyway")
             : preconditioning.requested ? languagePack.text("ui.text018", "Stop preconditioning") : languagePack.text("ui.text019", "Start preconditioning"));
-        int style = preconditioning.requested ? 2 : 1;
+        boolean enabled = !actionInFlight && (preconditioning.canStart || preconditioning.canStop);
+        boolean canOverride = !enabled && !actionInFlight && !preconditioning.requested && !warm
+            && vehicleService != null && vehicleService.isVehicleAllowed();
+        int style = preconditioning.requested ? 2 : canOverride ? 3 : 1;
         if (style != buttonStyle) {
             buttonStyle = style;
-            ui.background(preconditionButton, style == 2 ? ui.secondary(12) : ui.primary(12));
-            preconditionButton.setTextColor(style == 2 ? palette.warm : palette.onAccent);
+            if (style == 2) {
+                ui.background(preconditionButton, ui.secondary(12));
+                preconditionButton.setTextColor(palette.warm);
+            } else if (style == 3) {
+                ui.background(preconditionButton, ui.secondary(12));
+                preconditionButton.setHoldStyle(palette.warmSoft, palette.warm, ui.dp(12), palette.muted, palette.ink);
+            } else {
+                ui.background(preconditionButton, ui.primary(12));
+                preconditionButton.setTextColor(palette.onAccent);
+            }
         }
-        boolean enabled = preconditioning.canStart || preconditioning.canStop;
-        preconditionButton.setEnabled(enabled); preconditionButton.setAlpha(enabled ? 1f : 0.4f);
+        if (!targets.isEmpty() && targets.get(0).view == preconditionButton) targets.get(0).available = enabled;
+        if (canOverride) {
+            preconditionButton.setEnabled(true);
+            preconditionButton.setHoldMode(true, 0.55f);
+        } else {
+            preconditionButton.setHoldMode(false, 0.4f);
+            preconditionButton.setEnabled(enabled);
+            preconditionButton.setAlpha(enabled ? 1f : 0.4f);
+        }
         if (knobIndex >= 0 && knobIndex < targets.size() && !targets.get(knobIndex).enabled()) moveKnob(1);
         // Start is the first target on the Battery page.
         if (enabled && knobOnToggle && knobIndex != 0) { knobIndex = 0; applyKnob(); }
@@ -1209,6 +1324,12 @@ public final class MainActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode(); boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (warningVisible) {
+            if (code == KEY_TUNE_UP || code == KEY_TUNE_DOWN || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KEY_TUNE_ENTER
+                || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) return true;
+            return super.dispatchKeyEvent(event);
+        }
         if (code == KEY_TUNE_UP || code == KEY_TUNE_DOWN || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_LEFT) {
             if (down) {
                 int steps = code == KEY_TUNE_UP || code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1;

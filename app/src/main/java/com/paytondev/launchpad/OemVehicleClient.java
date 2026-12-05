@@ -13,27 +13,38 @@ import java.util.Locale;
 final class OemVehicleClient implements VehiclePort, PreconditioningProfile.Commands {
     private static final String HEV = "com.hkmc.hev.IHEVService", BCM = "com.hkmc.bcm.IBCMService";
     private IBinder hev, bcm;
-    private volatile boolean firmwareChecked;
+    private volatile Boolean profileVerified;
+    private volatile String cachedFirmwareIdentity;
+
+    private synchronized void inspectFirmware() {
+        if (profileVerified != null) return;
+        String device = Build.DEVICE == null ? "" : Build.DEVICE;
+        String software = "";
+        try {
+            Method property = Class.forName("android.os.SystemProperties").getMethod("get", String.class);
+            Object value = property.invoke(null, "ro.build.product");
+            if (value instanceof String) software = (String) value;
+        } catch (Exception ignored) { }
+        String frameworkHash = hashOrEmpty("/system/framework/automotive.odex");
+        String serviceHash = hashOrEmpty("/system/framework/automotive-service.odex");
+        cachedFirmwareIdentity = Build.VERSION.SDK_INT + "|" + device + "|" + software + "|" + frameworkHash + "|" + serviceHash;
+        profileVerified = PreconditioningProfile.matchesFirmware(
+            Build.VERSION.SDK_INT, device, software, frameworkHash, serviceHash);
+    }
+    private static String hashOrEmpty(String path) {
+        try { return hash(path); }
+        catch (Exception ignored) { return ""; }
+    }
+    @Override public boolean isProfileVerified() {
+        inspectFirmware();
+        return profileVerified;
+    }
+    @Override public String firmwareIdentity() {
+        inspectFirmware();
+        return cachedFirmwareIdentity;
+    }
     private void connect(boolean requireIndicator) throws Exception {
-        if (!PreconditioningProfile.supportsDevice(Build.VERSION.SDK_INT, Build.DEVICE))
-            throw new IllegalStateException("Unsupported head-unit firmware");
-        if (!firmwareChecked) {
-            // Build.PRODUCT is ro.product.name, not the collected ro.build.product.
-            String software = "";
-            if (PreconditioningProfile.EV6_DEVICE.equals(Build.DEVICE)
-                || PreconditioningProfile.IONIQ5_NEEV_US_DEVICE.equals(Build.DEVICE)
-                || PreconditioningProfile.IONIQ6_CEEV_US_DEVICE.equals(Build.DEVICE)
-                || PreconditioningProfile.IONIQ5_NEEV_KR_DEVICE.equals(Build.DEVICE)
-                || PreconditioningProfile.EV6_CVEV_KR_DEVICE.equals(Build.DEVICE)
-                || PreconditioningProfile.IONIQ5_NEEV23_US_DEVICE.equals(Build.DEVICE)) {
-                Method property = Class.forName("android.os.SystemProperties").getMethod("get", String.class);
-                software = (String) property.invoke(null, "ro.build.product");
-            }
-            if (!PreconditioningProfile.matchesFirmware(Build.VERSION.SDK_INT, Build.DEVICE, software,
-                hash("/system/framework/automotive.odex"), hash("/system/framework/automotive-service.odex")))
-                throw new IllegalStateException("Vehicle interface version differs from the inspected firmware");
-            firmwareChecked = true;
-        }
+        inspectFirmware();
         Method get = Class.forName("android.os.ServiceManager").getMethod("getService", String.class);
         hev = (IBinder) get.invoke(null, "com.hkmc.micom.hev");
         bcm = (IBinder) get.invoke(null, "com.hkmc.micom.bcm");
@@ -43,13 +54,10 @@ final class OemVehicleClient implements VehiclePort, PreconditioningProfile.Comm
     }
     @Override public String unavailableReason() { return ""; }
     @Override public Integer readMinimumBatteryTemperatureC() {
-        // Every supported profile reads the cluster minimum, but only after read()
-        // has passed the exact firmware hashes.
-        if (!firmwareChecked) return null;
         return ClusterBatteryTemperatureReader.read();
     }
     @Override public BatteryTemperature.Sample readTemperatures() {
-        return firmwareChecked ? ClusterBatteryTemperatureReader.readAll() : BatteryTemperature.Sample.EMPTY;
+        return ClusterBatteryTemperatureReader.readAll();
     }
     @Override public Reading read() throws Exception {
         connect(true);
@@ -69,8 +77,8 @@ final class OemVehicleClient implements VehiclePort, PreconditioningProfile.Comm
             return reply.readInt();
         } finally { data.recycle(); reply.recycle(); }
     }
-    @Override public void beginManual() throws Exception { connect(true); PreconditioningProfile.start(this); }
-    @Override public void maintainManual() throws Exception { connect(true); PreconditioningProfile.maintain(this); }
+    @Override public void beginManual() throws Exception { connect(false); PreconditioningProfile.start(this); }
+    @Override public void maintainManual() throws Exception { connect(false); PreconditioningProfile.maintain(this); }
     @Override public void stopAndRelease() throws Exception { connect(false); PreconditioningProfile.cancel(this); }
     @Override public long maintenanceIntervalMs() { return PreconditioningProfile.REFRESH_MS; }
     @Override public long activationTimeoutMs() { return PreconditioningProfile.activationTimeoutMs(Build.DEVICE); }
