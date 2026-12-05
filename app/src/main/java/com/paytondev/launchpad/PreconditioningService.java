@@ -24,6 +24,8 @@ import java.util.TimeZone;
 public final class PreconditioningService extends Service {
     static final String START = "com.paytondev.launchpad.PRECONDITION_START";
     static final String START_ANYWAY = "com.paytondev.launchpad.PRECONDITION_START_ANYWAY";
+    static final String FORCE_START = "com.paytondev.launchpad.PRECONDITION_FORCE_START";
+    static final String ACCEPT_UNVERIFIED = "com.paytondev.launchpad.PRECONDITION_ACCEPT_UNVERIFIED";
     static final String STOP = "com.paytondev.launchpad.PRECONDITION_STOP";
     static final String SCHEDULE_SET = "com.paytondev.launchpad.PRECONDITION_SCHEDULE_SET";
     static final String SCHEDULE_CANCEL = "com.paytondev.launchpad.PRECONDITION_SCHEDULE_CANCEL";
@@ -33,6 +35,7 @@ public final class PreconditioningService extends Service {
     static final String SCHEDULE_RESTORE = "com.paytondev.launchpad.PRECONDITION_SCHEDULE_RESTORE";
     static final String EXTRA_MODE = "mode", EXTRA_TARGET = "target";
     static final String PREFS = "launchpad_preconditioning", SCHEDULE_KEY = "schedule", LOG_KEY = "schedule_log";
+    static final String UNVERIFIED_ACCEPTED_KEY = "unverified_warning_accepted_firmware";
     private static final int NOTIFICATION = 1203, OUTCOME_NOTIFICATION = 1207;
     private static final int STOP_REQUEST = 1204, ALARM_REQUEST = 1205, CANCEL_SCHEDULE_REQUEST = 1206;
     /** Repeated "car not ready" lines are logged at most this often. */
@@ -59,7 +62,9 @@ public final class PreconditioningService extends Service {
     /** Set when a stored schedule was loaded at create; names what brought us back. */
     private boolean restoredSchedule;
     private Integer lastStartMinimumC;
-    private boolean bound, foreground;
+    private boolean bound, foreground, activated;
+    private volatile boolean profileChecked, profileVerified, unverifiedAccepted;
+    private volatile String firmwareIdentity = "";
     private String lastNotification;
     private String lastNotificationLanguage;
     final class LocalBinder extends Binder {
@@ -70,8 +75,12 @@ public final class PreconditioningService extends Service {
         TemperatureHistory.Trace history() { return history.copy(SystemClock.elapsedRealtime()); }
         PreconditioningSchedule schedule() { return schedule; }
         ScheduleLog scheduleLog() { return scheduleLog; }
+        boolean isProfileChecked() { return profileChecked; }
+        boolean isVehicleAllowed() { return vehicleAllowed(); }
+        boolean needsUnverifiedWarning() { return profileChecked && !profileVerified && !unverifiedAccepted; }
     }
-    private boolean temperatureWanted() { return temperatureVisible || schedule != null; }
+    private boolean vehicleAllowed() { return profileChecked && (profileVerified || unverifiedAccepted); }
+    private boolean temperatureWanted() { return vehicleAllowed() && (temperatureVisible || schedule != null); }
     private final Runnable temperaturePoll = new Runnable() {
         @Override public void run() {
             if (!temperatureWanted() || destroyed) return;
@@ -79,7 +88,7 @@ public final class PreconditioningService extends Service {
             final BatteryTemperature.Sample sample = vehicle.readTemperatures();
             final long receivedAt = SystemClock.elapsedRealtime();
             worker.post(new Runnable() { @Override public void run() {
-                if ((!bound && schedule == null) || destroyed || generation != temperatureGeneration) return;
+                if (!vehicleAllowed() || (!bound && schedule == null) || destroyed || generation != temperatureGeneration) return;
                 Integer value = sample.minimumC, maximum = sample.maximumC;
                 temperature = temperature.update(value, receivedAt);
                 if (!temperature.failed) history.add(receivedAt, temperature.minimumC,
@@ -93,6 +102,7 @@ public final class PreconditioningService extends Service {
     private final Runnable attach = new Runnable() {
         @Override public void run() {
             bound = true; worker.removeCallbacks(tick);
+            if (!vehicleAllowed()) { publish(); return; }
             noteRestored("after Precondition restarted");
             tick.run();
             temperatureVisible = true; startTemperaturePoll();
@@ -100,18 +110,37 @@ public final class PreconditioningService extends Service {
     };
     private final Runnable tick = new Runnable() {
         @Override public void run() {
+            if (!vehicleAllowed()) { publish(); return; }
             controller.refresh(SystemClock.elapsedRealtime());
             evaluateSchedule(); publish();
             if (keepAlive()) worker.postDelayed(this, 1000);
             else stopSelf();
         }
     };
-    private boolean keepAlive() { return bound || snapshot.requested || schedule != null; }
+    private boolean keepAlive() { return bound || (vehicleAllowed() && (snapshot.requested || schedule != null)); }
     /** Worker thread only. */
     private void startTemperaturePoll() {
+        if (!vehicleAllowed()) return;
         temperatureGeneration++;
         temperatureWorker.removeCallbacks(temperaturePoll);
         temperatureWorker.post(temperaturePoll);
+    }
+    /** Worker thread only. Recovers any pending session or armed schedule once OEM calls are permitted. */
+    private void activateVehicleIfNeeded() {
+        if (activated || !vehicleAllowed()) return;
+        activated = true;
+        boolean pending = journal.getBoolean("requested", false);
+        if (pending) promote("Recovering · cancel pending request", false);
+        controller.recover(pending, SystemClock.elapsedRealtime());
+        scheduleLog = ScheduleLog.decode(journal.getString(LOG_KEY, null));
+        schedule = PreconditioningSchedule.decode(journal.getString(SCHEDULE_KEY, null));
+        if (schedule != null) {
+            restoredSchedule = true;
+            if (pending) log(ScheduleLog.Kind.RECOVERED,
+                "Precondition restarted mid-request, so it cancelled that first");
+            armAlarm();            // Alarms do not survive a reboot.
+            startTemperaturePoll();
+        }
     }
     @Override public void onCreate() {
         super.onCreate();
@@ -124,6 +153,12 @@ public final class PreconditioningService extends Service {
         worker.post(new Runnable() { @Override public void run() {
             vehicle = VehicleClientFactory.create();
             warmThresholdC = vehicle.warmThresholdC();
+            profileVerified = vehicle.isProfileVerified();
+            String id = vehicle.firmwareIdentity();
+            firmwareIdentity = id == null ? "" : id;
+            String accepted = getSharedPreferences("launchpad", MODE_PRIVATE).getString(UNVERIFIED_ACCEPTED_KEY, "");
+            unverifiedAccepted = !firmwareIdentity.isEmpty() && firmwareIdentity.equals(accepted);
+            profileChecked = true;
             controller = new PreconditioningController(vehicle,
                 new PreconditioningController.Journal() {
                     @Override public void requested(boolean value) {
@@ -131,18 +166,7 @@ public final class PreconditioningService extends Service {
                             throw new IllegalStateException("Could not record session ownership");
                     }
                 });
-            boolean pending = journal.getBoolean("requested", false);
-            if (pending) promote("Recovering · cancel pending request", false);
-            controller.recover(pending, SystemClock.elapsedRealtime());
-            scheduleLog = ScheduleLog.decode(journal.getString(LOG_KEY, null));
-            schedule = PreconditioningSchedule.decode(journal.getString(SCHEDULE_KEY, null));
-            if (schedule != null) {
-                restoredSchedule = true;
-                if (pending) log(ScheduleLog.Kind.RECOVERED,
-                    "Precondition restarted mid-request, so it cancelled that first");
-                armAlarm();            // Alarms do not survive a reboot.
-                startTemperaturePoll();
-            }
+            activateVehicleIfNeeded();
             publish();
         } });
     }
@@ -166,7 +190,26 @@ public final class PreconditioningService extends Service {
         worker.post(new Runnable() { @Override public void run() {
             if (intent == null) return;
             String action = intent.getAction();
-            if (START.equals(action)) {
+            if (ACCEPT_UNVERIFIED.equals(action)) {
+                if (!firmwareIdentity.isEmpty()) {
+                    getSharedPreferences("launchpad", MODE_PRIVATE).edit()
+                        .putString(UNVERIFIED_ACCEPTED_KEY, firmwareIdentity).commit();
+                }
+                unverifiedAccepted = true;
+                activateVehicleIfNeeded();
+                if (bound) {
+                    noteRestored("after Precondition restarted");
+                    controller.refresh(SystemClock.elapsedRealtime());
+                    temperatureVisible = true;
+                    startTemperaturePoll();
+                }
+            }
+            else if (!vehicleAllowed()) {
+                publish();
+                if (!keepAlive()) stopSelf();
+                return;
+            }
+            else if (START.equals(action)) {
                 if (schedule != null) cancelSchedule("Start was pressed");
                 startNow();
             }
@@ -178,6 +221,12 @@ public final class PreconditioningService extends Service {
                     long now = SystemClock.elapsedRealtime();
                     if (controller.startAnyway(now)) history.markSessionStart(now);
                 }
+            }
+            else if (FORCE_START.equals(action)) {
+                if (schedule != null) cancelSchedule("Start was held");
+                promote("Sending manual request", false);
+                long now = SystemClock.elapsedRealtime();
+                if (controller.forceStart(now)) history.markSessionStart(now);
             }
             else if (STOP.equals(action)) controller.stop(SystemClock.elapsedRealtime());
             else if (SCHEDULE_SET.equals(action)) arm(intent.getStringExtra(EXTRA_MODE), intent.getLongExtra(EXTRA_TARGET, -1));

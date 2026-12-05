@@ -69,6 +69,22 @@ final class FocusUi {
         TextView v = text(label, 21, p.onAccent, Fonts.Weight.MEDIUM); v.setGravity(Gravity.CENTER);
         background(v, primary(12)); return v;
     }
+    HoldButton primaryHoldButton(String label) {
+        HoldButton v = new HoldButton(context);
+        v.setRestingLabel(label); v.setTextSize(21); v.setTextColor(p.onAccent);
+        v.setTypeface(Fonts.get(context, Fonts.Weight.MEDIUM)); v.setIncludeFontPadding(false);
+        v.setGravity(Gravity.CENTER); background(v, primary(12));
+        return v;
+    }
+    HoldButton cautionHoldButton(String label) {
+        HoldButton v = new HoldButton(context);
+        v.setRestingLabel(label); v.setTextSize(21); v.setTextColor(p.warm);
+        v.setTypeface(Fonts.get(context, Fonts.Weight.MEDIUM)); v.setIncludeFontPadding(false);
+        v.setGravity(Gravity.CENTER); v.setPadding(dp(24), 0, dp(24), 0);
+        background(v, secondary(12));
+        v.setHoldStyle(p.warmSoft, p.warm, dp(12), p.warm, p.ink);
+        return v;
+    }
     TextView secondaryButton(String label, int color) {
         TextView v = text(label, 21, color, Fonts.Weight.MEDIUM); v.setGravity(Gravity.CENTER);
         v.setPadding(dp(24), 0, dp(24), 0); background(v, secondary(12)); return v;

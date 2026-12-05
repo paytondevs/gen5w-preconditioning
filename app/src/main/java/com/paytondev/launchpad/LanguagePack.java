@@ -82,6 +82,7 @@ final class LanguagePack implements MessagePatterns.Formatter {
         if ("Active".equals(value)) return text("dynamic.text014", "Active");
         if ("Off".equals(value)) return text("dynamic.text015", "Off");
         if ("Supported".equals(value)) return text("dynamic.text016", "Supported");
+        if ("Unverified".equals(value)) return text("dynamic.text025", "Unverified");
         if ("Not supported".equals(value)) return text("dynamic.text017", "Not supported");
         if ("Unknown".equals(value)) return text("dynamic.text018", "Unknown");
         if ("Checking".equals(value)) return text("dynamic.text019", "Checking");
@@ -126,6 +127,7 @@ final class LanguagePack implements MessagePatterns.Formatter {
         if ("The schedule could not be updated before sending.".equals(value)) return text("record.schedule_update", "The schedule could not be updated before sending.");
         if ("Start was pressed".equals(value)) return text("record.start_pressed", "Start was pressed");
         if ("Start anyway was pressed".equals(value)) return text("record.force_pressed", "Start anyway was pressed");
+        if ("Start was held".equals(value)) return text("record.force_held", "Start was held");
         if ("By you".equals(value)) return text("record.user", "By you");
         if ("Battery was already warm".equals(value)) return text("record.warm_prev", "Battery was already warm");
         if ("Recovering · cancel pending request".equals(value)) return text("notify.recover", "Recovering · cancel pending request");

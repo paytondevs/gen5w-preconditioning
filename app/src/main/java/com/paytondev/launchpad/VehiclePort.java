@@ -10,6 +10,10 @@ interface VehiclePort {
         }
     }
     String unavailableReason();
+    /** True when the vehicle/firmware matches an inspected port in PreconditioningProfile. */
+    default boolean isProfileVerified() { return true; }
+    /** Stable identity of the current vehicle/firmware, used to re-prompt on firmware changes. */
+    default String firmwareIdentity() { return ""; }
     Reading read() throws Exception;
     /** Optional one-shot precheck. Unknown never prevents a manual request. */
     default Integer readMinimumBatteryTemperatureC() { return null; }

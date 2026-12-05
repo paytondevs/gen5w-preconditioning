@@ -14,15 +14,11 @@ It has no new signed release or public version bump. The
 | Cancellation of an unconfirmed request | After five minutes | After five minutes (shared EV6 deadline) | After five minutes (shared EV6 deadline) | After two minutes (shared Ioniq 5 deadline; not yet exercised on this car) | After two minutes (shared Ioniq 5 deadline) | After two minutes (shared Ioniq 5 deadline) | After two minutes (activation normally follows in about 60–70 seconds) | After two minutes (shared Ioniq 5 deadline) | After two minutes (shared Ioniq 5 deadline) | After two minutes (shared Ioniq 5 deadline) | After two minutes (shared Ioniq 5 deadline) | After two minutes (shared Ioniq 5 deadline) |
 | Existing Start/maintain/Stop command arguments and TUNE mapping | Preserved | Preserved | Preserved | Preserved | Command arguments preserved; no TUNE mapping (neither porting kit report confirmed a TUNE hold); Start stays unavailable on the port request #44 car, which reads conditioning Off in EV settings (raw 0) | Preserved (key 17 on `daudio_wp_daudioplus_neev_us`); Start stays unavailable on the reporting car, which reports conditioning not enabled (raw 0) | Preserved | Preserved | Preserved | Preserved | Command arguments preserved; no TUNE mapping (the porting kit report recorded no TUNE press) | Preserved |
 
-The caller still requires the correct firmware, READY, enabled conditioning,
-and an Off indicator. The BMS remains responsible for actual activation. No OBD
-adapter, phone bridge, raw CAN write, heater override, or navigation route is
-added.
+The normal Start path requires READY, enabled conditioning, and an Off indicator (holding a disabled Start button for 3 seconds overrides these checks for a manual request). Unverified vehicles/firmware may also use preconditioning and native cluster battery temperature reads after the user holds through the first-startup warning (defaulting to the 21°C / 70°F warm advisory and two-minute pending timeout). The BMS remains responsible for actual activation. No OBD adapter, phone bridge, raw CAN write, heater override, or navigation route is added.
 
 ## Native read contract and bounds
 
-Every supported profile reaches `ClusterBatteryTemperatureReader`, but only
-after its firmware hashes have been validated; there is no per-car switch.
+Verified profiles reach `ClusterBatteryTemperatureReader` immediately; unverified vehicles reach it after accepting the first-startup warning for their current firmware.
 The reader returns no reading unless the service's descriptor matches. Its
 contract is service `com.hkmc.micom.cluster`, descriptor
 `com.hkmc.cluster.IClusterService`, registration 37, request 109 without

@@ -98,12 +98,15 @@ public abstract class Service extends Context { public static final int START_NO
  static long now(){return offset+android.os.SystemClock.now;} }""",
  'com/paytondev/launchpad/VehicleClientFactory': """final class VehicleClientFactory { static FakeVehicle current;
  static VehiclePort create(){return current;} }""",
- 'com/paytondev/launchpad/FakeVehicle': """final class FakeVehicle implements VehiclePort { int polls, prechecks, starts, ready=1, minimum=15; Integer outside=1;
+ 'com/paytondev/launchpad/FakeVehicle': """final class FakeVehicle implements VehiclePort { int reads, polls, prechecks, starts, stops, ready=1, enabled=2, minimum=15; Integer outside=1;
+ boolean verified=true; String firmwareId="19|wp_daudioplus_unknown|SW1|h1|h2";
  public String unavailableReason(){return "";}
- public Reading read(){return new Reading(2,0,ready,-1);}
+ public boolean isProfileVerified(){return verified;}
+ public String firmwareIdentity(){return firmwareId;}
+ public Reading read(){reads++;return new Reading(enabled,0,ready,-1);}
  public Integer readMinimumBatteryTemperatureC(){prechecks++;return minimum;}
  public BatteryTemperature.Sample readTemperatures(){polls++;return new BatteryTemperature.Sample(minimum,null,outside);}
- public void beginManual(){starts++;} public void maintainManual(){} public void stopAndRelease(){}
+ public void beginManual(){starts++;} public void maintainManual(){} public void stopAndRelease(){stops++;}
  public long maintenanceIntervalMs(){return 5000;} }""",
 }
 for name, body in stubs.items():
@@ -235,6 +238,44 @@ public class ServiceRebindTest {
   reset(); car=new FakeVehicle(); s=create(car); command(s,arm("START_BY",wall()+MIN));
   check(schedule(s)==null&&!stored()&&kinds(s).equals("REJECTED")&&AlarmManager.instance.sets==0,"too-soon target rejected");passed++;
 
+  // Unverified vehicle blocks all OEM calls until accepted, persists on same firmware,
+  // and re-prompts when the firmware identity changes.
+  reset(); car=new FakeVehicle(); car.verified=false; car.firmwareId="19|dev_x|SW1|h1|h2";
+  s=create(car);
+  PreconditioningService.LocalBinder b=(PreconditioningService.LocalBinder)s.onBind(new Intent()); Handler.drain();
+  check(b.needsUnverifiedWarning()&&!b.isVehicleAllowed(),"unverified vehicle requires warning before OEM traffic");
+  command(s,action(PreconditioningService.START));
+  command(s,action(PreconditioningService.FORCE_START));
+  command(s,arm("START_BY",wall()+10*MIN));
+  check(car.reads==0&&car.polls==0&&car.starts==0&&schedule(s)==null,"zero OEM calls before warning acceptance");
+  command(s,action(PreconditioningService.ACCEPT_UNVERIFIED));
+  check(!b.needsUnverifiedWarning()&&b.isVehicleAllowed(),"warning cleared after acceptance");
+  check(car.reads>=1&&car.polls>=1,"polling starts immediately after acceptance");
+  // Restart on the same firmware: warning does not reappear.
+  kill(); FakeVehicle sameFw=new FakeVehicle(); sameFw.verified=false; sameFw.firmwareId="19|dev_x|SW1|h1|h2";
+  PreconditioningService s2=create(sameFw);
+  PreconditioningService.LocalBinder b2=(PreconditioningService.LocalBinder)s2.onBind(new Intent()); Handler.drain();
+  check(!b2.needsUnverifiedWarning()&&b2.isVehicleAllowed()&&sameFw.reads>=1,"same firmware never re-prompts");
+  // Firmware changes to another unverified build: re-prompts and blocks OEM calls again.
+  kill(); FakeVehicle newFw=new FakeVehicle(); newFw.verified=false; newFw.firmwareId="19|dev_x|SW2|h3|h4";
+  PreconditioningService s3=create(newFw);
+  PreconditioningService.LocalBinder b3=(PreconditioningService.LocalBinder)s3.onBind(new Intent()); Handler.drain();
+  check(b3.needsUnverifiedWarning()&&!b3.isVehicleAllowed()&&newFw.reads==0&&newFw.polls==0,"firmware change re-prompts");passed++;
+
+  // FORCE_START overrides disabled Start (enabled=0, ready=0) and cancels armed schedule first.
+  reset(); car=new FakeVehicle(); car.enabled=0; car.ready=0; s=create(car);
+  command(s,arm("START_BY",wall()+30*MIN));
+  command(s,action(PreconditioningService.START));
+  check(car.starts==0,"normal START still blocked when enabled=0/ready=0");
+  command(s,arm("START_BY",wall()+30*MIN));
+  command(s,action(PreconditioningService.FORCE_START));
+  check(car.starts==1&&requested(s)&&schedule(s)==null,"FORCE_START overrides disabled car and cancels schedule");
+  Handler.advance(6000);
+  check(requested(s)&&car.stops==0,"forced session stays active across refresh despite enabled=0/ready=0");
+  command(s,action(PreconditioningService.STOP));
+  Handler.advance(1000);
+  check(!requested(s)&&car.stops==1,"STOP cleanly ends a forced session");passed++;
+
   System.out.println(passed+" service scenarios passed (host fixtures, no car access)");
  }
 }""")
@@ -247,6 +288,6 @@ classes = work/'classes'; classes.mkdir()
 subprocess.run([JAVAC, '-d', str(classes), *sources], check=True, timeout=60)
 result = subprocess.run([JAVA, '-cp', str(classes), 'com.paytondev.launchpad.ServiceRebindTest'],
                         check=True, capture_output=True, text=True, timeout=15)
-(work/'results.json').write_text(json.dumps({'passed': True, 'scenarios': 13,
+(work/'results.json').write_text(json.dumps({'passed': True, 'scenarios': 15,
     'scope': 'host Android fixtures, no car access', 'output': result.stdout}, indent=2) + '\n')
 print(result.stdout)
