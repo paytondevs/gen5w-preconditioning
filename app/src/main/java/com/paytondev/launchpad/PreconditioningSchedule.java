@@ -41,11 +41,20 @@ final class PreconditioningSchedule {
             "Precondition asks the car a minute early so it's running on time.");
     }
     static PreconditioningSchedule arriveBy(long targetAt, long now, Integer minimumC, Integer outsideC, int thresholdC) {
-        ArriveByPlanner.Plan plan = ArriveByPlanner.plan(targetAt, minimumC, outsideC, thresholdC, now);
+        return arriveBy(targetAt, now, minimumC, outsideC, outsideC, thresholdC, BatteryHeatingModel.DEFAULT_R0_C_PER_MIN);
+    }
+    static PreconditioningSchedule arriveBy(long targetAt, long now, Integer minimumC, Integer outsideC,
+                                            Number outsidePreciseC, int thresholdC, double r0) {
+        ArriveByPlanner.Plan plan = ArriveByPlanner.plan(targetAt, minimumC, outsidePreciseC != null ? outsidePreciseC : outsideC, thresholdC, now, r0);
         return new PreconditioningSchedule(Mode.ARRIVE_BY, targetAt, now, plan.sendAt, minimumC, outsideC, plan.reason);
     }
     static PreconditioningSchedule create(Mode mode, long targetAt, long now, Integer minimumC, Integer outsideC, int thresholdC) {
-        return mode == Mode.ARRIVE_BY ? arriveBy(targetAt, now, minimumC, outsideC, thresholdC) : startBy(targetAt, now);
+        return create(mode, targetAt, now, minimumC, outsideC, outsideC, thresholdC, BatteryHeatingModel.DEFAULT_R0_C_PER_MIN);
+    }
+    static PreconditioningSchedule create(Mode mode, long targetAt, long now, Integer minimumC, Integer outsideC,
+                                          Number outsidePreciseC, int thresholdC, double r0) {
+        return mode == Mode.ARRIVE_BY ? arriveBy(targetAt, now, minimumC, outsideC, outsidePreciseC, thresholdC, r0)
+            : startBy(targetAt, now);
     }
     /** Earliest acceptable target: far enough ahead to send in time, at most a day out. */
     static boolean acceptable(long targetAt, long now) {
@@ -54,8 +63,12 @@ final class PreconditioningSchedule {
 
     /** A fresh arrive-by plan from new readings. Start-by never changes. */
     PreconditioningSchedule replanned(long now, Integer minimumC, Integer outsideC, int thresholdC) {
+        return replanned(now, minimumC, outsideC, outsideC, thresholdC, BatteryHeatingModel.DEFAULT_R0_C_PER_MIN);
+    }
+    PreconditioningSchedule replanned(long now, Integer minimumC, Integer outsideC,
+                                      Number outsidePreciseC, int thresholdC, double r0) {
         if (mode != Mode.ARRIVE_BY) return this;
-        ArriveByPlanner.Plan plan = ArriveByPlanner.plan(targetAt, minimumC, outsideC, thresholdC, now);
+        ArriveByPlanner.Plan plan = ArriveByPlanner.plan(targetAt, minimumC, outsidePreciseC != null ? outsidePreciseC : outsideC, thresholdC, now, r0);
         // Close to the send, only move earlier: a reading that flickers must not keep
         // pushing the send back. A pack that turns out warm is caught at send time.
         boolean locked = plannedSendAt != NONE && now >= plannedSendAt - LOCK_MS;

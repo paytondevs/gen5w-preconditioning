@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Only used to show the head unit's current Wi-Fi address on the Wi-Fi shortcut. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- Only used to restore a preconditioning schedule the user armed before a restart. -->
+    <!-- Used to restore an armed schedule and resume idle background temperature logging after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application
         android:allowBackup="false"
@@ -10,7 +10,7 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
         <service android:name=".PreconditioningService" android:exported="false" />
-        <!-- BOOT_COMPLETED is a protected system broadcast; does nothing unless a schedule is stored. -->
+        <!-- BOOT_COMPLETED is a protected system broadcast; restores schedules and idle logging (never starts heating). -->
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

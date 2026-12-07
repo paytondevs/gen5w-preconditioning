@@ -6,10 +6,13 @@ import java.util.List;
 
 /** Display-only trace of successful reads. Gaps stay gaps; nothing is interpolated. */
 final class TemperatureHistory {
-    static final int CAPACITY = 180;
+    static final int CAPACITY = 200;
     static final long WINDOW_MS = 30 * 60 * 1000L;
-    /** Longer than three missed polls: draw a break instead of a line. */
-    static final long GAP_MS = 3 * BatteryTemperatureReading.REFRESH_MS + 5000;
+    /** Idle background polling cadence when unbound and no session/schedule is active. */
+    static final long IDLE_REFRESH_MS = 15_000L;
+    /** Longer than three missed idle polls: draw a break instead of a line. */
+    static final long GAP_MS = 3 * IDLE_REFRESH_MS + 5_000L;
+    private static final String FORMAT = "v1";
     static final class Sample {
         final long at;
         final int minimumC;
@@ -43,5 +46,57 @@ final class TemperatureHistory {
             if (now - sample.at <= WINDOW_MS) samples.add(sample);
         }
         return new Trace(Collections.unmodifiableList(samples), sessionStart >= 0 && now - sessionStart <= WINDOW_MS ? sessionStart : -1);
+    }
+
+    /** Compact wall-clock anchored snapshot so the 30-minute trace survives brief restarts. */
+    synchronized String encode(long nowElapsed, long nowWall) {
+        StringBuilder sb = new StringBuilder(512);
+        long sessionWall = sessionStart >= 0 && nowElapsed - sessionStart <= WINDOW_MS
+            ? nowWall - (nowElapsed - sessionStart) : -1L;
+        sb.append(FORMAT).append('|').append(sessionWall).append('|');
+        boolean first = true;
+        for (int i = 0; i < size; i++) {
+            Sample sample = ring[(head + i) % CAPACITY];
+            long age = nowElapsed - sample.at;
+            if (age < 0 || age > WINDOW_MS) continue;
+            if (!first) sb.append(';');
+            first = false;
+            sb.append(nowWall - age).append(',').append(sample.minimumC).append(',')
+                .append(sample.maximumC == null ? "-" : sample.maximumC.toString());
+        }
+        return sb.toString();
+    }
+
+    /** Restores valid samples within WINDOW_MS into an empty history. */
+    synchronized void restore(String encoded, long nowElapsed, long nowWall) {
+        if (encoded == null || encoded.isEmpty() || size > 0) return;
+        String[] parts = encoded.split("\\|", 3);
+        if (parts.length != 3 || !FORMAT.equals(parts[0])) return;
+        try {
+            long sessionWall = Long.parseLong(parts[1]);
+            if (sessionWall > 0 && sessionWall <= nowWall + 5_000L && nowWall - sessionWall <= WINDOW_MS) {
+                long restoredSession = nowElapsed - Math.max(0L, nowWall - sessionWall);
+                if (restoredSession >= 0) sessionStart = restoredSession;
+            }
+        } catch (NumberFormatException ignored) { }
+        if (parts[2].isEmpty()) return;
+        String[] entries = parts[2].split(";");
+        for (String entry : entries) {
+            if (entry.isEmpty()) continue;
+            String[] fields = entry.split(",", 3);
+            if (fields.length != 3) continue;
+            try {
+                long wall = Long.parseLong(fields[0]);
+                if (wall > nowWall + 5_000L) continue;
+                long age = Math.max(0L, nowWall - wall);
+                if (age > WINDOW_MS) continue;
+                int minC = Integer.parseInt(fields[1]);
+                if (minC < -40 || minC > 60) continue;
+                Integer maxC = "-".equals(fields[2]) ? null : Integer.valueOf(fields[2]);
+                if (maxC != null && (maxC < -40 || maxC > 60)) maxC = null;
+                long at = nowElapsed - age;
+                if (at >= 0) add(at, minC, maxC);
+            } catch (NumberFormatException ignored) { }
+        }
     }
 }

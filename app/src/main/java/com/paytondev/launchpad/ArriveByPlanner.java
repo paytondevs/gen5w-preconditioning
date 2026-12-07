@@ -3,68 +3,62 @@ package com.paytondev.launchpad;
 /**
  * Chooses when to send Start so the pack minimum reaches the warm threshold by arrival.
  *
- * ASSUMPTION, not a calibration: no measured heating rate exists for these cars. The
- * table is a conservative reading of owner reports (EV6 min temp 14 → 18 °C in 15 min;
- * "about 20–30 min to 20 °C"; a 4–7 kW heater, which is under 1 °C/min for a pack of
- * this mass before losses) and assumes heating slows as the outside air gets colder.
- * The car ends a conditioning session after about 30 minutes, so longer plans are capped.
- * Recorded sessions (TemperatureHistory) are the intended source for a learned rate.
+ * Uses {@link BatteryHeatingModel}'s two-stage lumped thermal RC model (coolant dead-time
+ * plus Newton ambient-loss heating curve) with optional per-vehicle learned r0. Sessions
+ * via the navigation conditioning interface can run past 30 minutes, so plans are uncapped.
  */
 final class ArriveByPlanner {
-    static final int SESSION_CAP_MIN = 30;
-    static final int MARGIN_MIN = 2;
-    static final int[] OUTSIDE_C = {-20, -10, 0, 10};
-    static final double[] RATE_C_PER_MIN = {0.25, 0.30, 0.40, 0.50};
+    /** Fallback heating allowance when the pack temperature is unknown. */
+    static final int UNKNOWN_PACK_MINUTES = 30;
     /** Unknown outside temperature plans as if it were 0 °C. */
     static final int DEFAULT_OUTSIDE_C = 0;
 
     static final class Plan {
         final long sendAt;
         final int heatMinutes;
-        final boolean alreadyWarm, capped, lateStart;
+        final boolean alreadyWarm, lateStart;
         final String reason;
-        Plan(long sendAt, int heatMinutes, boolean alreadyWarm, boolean capped, boolean lateStart, String reason) {
+        Plan(long sendAt, int heatMinutes, boolean alreadyWarm, boolean lateStart, String reason) {
             this.sendAt = sendAt; this.heatMinutes = heatMinutes; this.alreadyWarm = alreadyWarm;
-            this.capped = capped; this.lateStart = lateStart; this.reason = reason;
+            this.lateStart = lateStart; this.reason = reason;
         }
     }
 
     private ArriveByPlanner() { }
 
-    static double rateCPerMin(Integer outsideC) {
-        int c = outsideC == null ? DEFAULT_OUTSIDE_C : outsideC;
-        if (c <= OUTSIDE_C[0]) return RATE_C_PER_MIN[0];
-        int last = OUTSIDE_C.length - 1;
-        if (c >= OUTSIDE_C[last]) return RATE_C_PER_MIN[last];
-        int i = 0;
-        while (c > OUTSIDE_C[i + 1]) i++;
-        double t = (double) (c - OUTSIDE_C[i]) / (OUTSIDE_C[i + 1] - OUTSIDE_C[i]);
-        return RATE_C_PER_MIN[i] + t * (RATE_C_PER_MIN[i + 1] - RATE_C_PER_MIN[i]);
-    }
-    /** Minutes of heating including the margin, before the session cap; null pack plans the cap. */
-    static int uncappedHeatMinutes(Integer minimumC, Integer outsideC, int thresholdC) {
-        if (minimumC == null) return SESSION_CAP_MIN;
-        int need = Math.max(0, thresholdC - minimumC);
-        if (need == 0) return 0;
-        return (int) Math.ceil(need / rateCPerMin(outsideC) - 1e-9) + MARGIN_MIN;
+    static int heatMinutes(Integer minimumC, Number outsideC, int thresholdC) {
+        return heatMinutes(minimumC, outsideC, thresholdC, BatteryHeatingModel.DEFAULT_R0_C_PER_MIN, 0.0);
     }
 
-    static Plan plan(long arriveAt, Integer minimumC, Integer outsideC, int thresholdC, long now) {
+    static int heatMinutes(Integer minimumC, Number outsideC, int thresholdC, double r0) {
+        return heatMinutes(minimumC, outsideC, thresholdC, r0, 0.0);
+    }
+
+    static int heatMinutes(Integer minimumC, Number outsideC, int thresholdC, double r0, double loopWarmth) {
+        if (minimumC == null) return UNKNOWN_PACK_MINUTES;
+        if (minimumC >= thresholdC) return 0;
+        double out = outsideC == null ? DEFAULT_OUTSIDE_C : outsideC.doubleValue();
+        double exact = BatteryHeatingModel.estimateMinutes(minimumC, out, thresholdC, r0, loopWarmth);
+        return Math.max(1, (int) Math.ceil(exact - 1e-9));
+    }
+
+    static Plan plan(long arriveAt, Integer minimumC, Number outsideC, int thresholdC, long now) {
+        return plan(arriveAt, minimumC, outsideC, thresholdC, now, BatteryHeatingModel.DEFAULT_R0_C_PER_MIN);
+    }
+
+    static Plan plan(long arriveAt, Integer minimumC, Number outsideC, int thresholdC, long now, double r0) {
         if (BatteryTemperature.isWarm(minimumC, thresholdC))
-            return new Plan(PreconditioningSchedule.NONE, 0, true, false, false,
+            return new Plan(PreconditioningSchedule.NONE, 0, true, false,
                 "Battery is already warm. It only starts if it cools down.");
-        int minutes = uncappedHeatMinutes(minimumC, outsideC, thresholdC);
-        boolean capped = minutes > SESSION_CAP_MIN;
-        if (capped) minutes = SESSION_CAP_MIN;
+        int minutes = heatMinutes(minimumC, outsideC, thresholdC, r0);
         long sendAt = arriveAt - minutes * 60_000L - PreconditioningSchedule.SEND_LEAD_MS;
         boolean late = sendAt < now;
         if (late) sendAt = now;
         String reason;
         if (late) reason = "Not enough time to fully warm the battery, so it starts right away.";
-        else if (minimumC == null) reason = "Battery temperature unknown, so it allows the full 30 min.";
+        else if (minimumC == null) reason = "Battery temperature unknown, so it allows " + UNKNOWN_PACK_MINUTES + " min.";
         else reason = "About " + minutes + " min to warm the battery from "
-            + BatteryTemperatureReading.fahrenheit(minimumC) + "°F to " + BatteryTemperatureReading.fahrenheit(thresholdC) + "°F"
-            + (capped ? ". It may not be fully warm in time." : ".");
-        return new Plan(sendAt, minutes, false, capped, late, reason);
+            + BatteryTemperatureReading.fahrenheit(minimumC) + "°F to " + BatteryTemperatureReading.fahrenheit(thresholdC) + "°F.";
+        return new Plan(sendAt, minutes, false, late, reason);
     }
 }

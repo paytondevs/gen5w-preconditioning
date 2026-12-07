@@ -12,7 +12,7 @@ final class VehicleClientFactory {
             final long created = SystemClock.elapsedRealtime();
             boolean requested;
             @Override public String unavailableReason() { return ""; }
-            @Override public Reading read() { return new Reading(2, 0, 1, -1); }
+            @Override public Reading read() { return new Reading(2, requested ? 1 : 0, 1, -1); }
             // Fake pack temperature for the preview: 8°C, rising 1°C a minute to 24°C.
             @Override public Integer readMinimumBatteryTemperatureC() {
                 return (int) Math.min(24, 8 + (SystemClock.elapsedRealtime() - created) / 60000);

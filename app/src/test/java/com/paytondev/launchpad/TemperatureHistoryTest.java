@@ -48,4 +48,25 @@ public class TemperatureHistoryTest {
         assertEquals(10_000, history.copy(20_000).sessionStart);
         assertEquals(-1, history.copy(10_001 + TemperatureHistory.WINDOW_MS).sessionStart);
     }
+    @Test public void encodeAndRestorePreserveRecentWindowAndDropExpired() {
+        TemperatureHistory original = new TemperatureHistory();
+        long wall = 1_800_000_000_000L;
+        original.add(100_000, 12, null);
+        original.add(115_000, 13, 16);
+        original.markSessionStart(110_000);
+        String encoded = original.encode(120_000, wall);
+
+        TemperatureHistory restored = new TemperatureHistory();
+        restored.restore(encoded, 50_000, wall + 10_000);
+        TemperatureHistory.Trace trace = restored.copy(50_000);
+        assertEquals(2, trace.samples.size());
+        assertEquals(12, trace.samples.get(0).minimumC);
+        assertEquals(13, trace.samples.get(1).minimumC);
+        assertEquals(Integer.valueOf(16), trace.samples.get(1).maximumC);
+        assertEquals(30_000, trace.sessionStart);
+
+        TemperatureHistory stale = new TemperatureHistory();
+        stale.restore(encoded, 50_000, wall + TemperatureHistory.WINDOW_MS + 60_000);
+        assertTrue(stale.copy(50_000).samples.isEmpty());
+    }
 }

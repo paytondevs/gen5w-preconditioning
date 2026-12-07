@@ -18,10 +18,13 @@ final class ClusterBatteryTemperatureReader {
     // Keep even a hung Binder transaction off the controller worker. At most one
     // helper is in flight across service recreation. Timeouts are never reused.
     static Integer read() { return BatteryTemperature.decode(readRaw()); }
-    /** The same single round trip, with the outside-air field too. */
+    /** The same single round trip, with the outside-air, SoC and indicator fields too. */
     static BatteryTemperature.Sample readAll() {
         int[] raw = readRaw();
-        return new BatteryTemperature.Sample(BatteryTemperature.decode(raw), null, BatteryTemperature.decodeOutside(raw));
+        Float outPrecise = BatteryTemperature.decodeOutsidePrecise(raw);
+        Integer outRounded = outPrecise == null ? null : Math.round(outPrecise);
+        return new BatteryTemperature.Sample(BatteryTemperature.decode(raw), null, outRounded,
+            outPrecise, BatteryTemperature.decodeSocPercent(raw), BatteryTemperature.decodeClusterIndicator(raw));
     }
     private static int[] readRaw() {
         final FutureTask<int[]> task;
