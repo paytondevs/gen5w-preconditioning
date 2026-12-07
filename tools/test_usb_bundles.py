@@ -60,7 +60,7 @@ class UsbBundleTest(unittest.TestCase):
                 elif name.startswith("star/"):
                     self.assertEqual(package.read(name), (self.root / "tune-service" / name).read_bytes(), name)
             descriptor = package.read("NEMESIS.data").decode()
-            self.assertIn("\nversion=1.1\n", descriptor)
+            self.assertIn("\nversion=1.3\n", descriptor)
             self.assertIn("\npackage-version=4.5.6\n", descriptor)
             self.assertNotIn("@VERSION@", descriptor)
             # NEMESIS installs the APK with pm install, so Android and NEMESIS
