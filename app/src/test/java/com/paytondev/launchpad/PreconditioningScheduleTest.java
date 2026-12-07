@@ -36,8 +36,9 @@ public class PreconditioningScheduleTest {
         assertEquals(PreconditioningSchedule.Due.EXPIRED, s.due(T));
     }
     @Test public void arriveByUsesThePlanner() {
+        int expected = ArriveByPlanner.heatMinutes(15, 10, 21);
         PreconditioningSchedule s = PreconditioningSchedule.arriveBy(T, NOW, 15, 10, 21);
-        assertEquals(T - 14 * MIN - 70_000L, s.plannedSendAt);
+        assertEquals(T - expected * MIN - 70_000L, s.plannedSendAt);
         assertEquals(Integer.valueOf(15), s.minimumC);
         assertEquals(Integer.valueOf(10), s.outsideC);
     }
@@ -47,9 +48,10 @@ public class PreconditioningScheduleTest {
     }
     @Test public void arriveByReplansFromFreshReadings() {
         PreconditioningSchedule unknown = PreconditioningSchedule.arriveBy(T, NOW, null, null, 21);
-        assertEquals(T - 30 * MIN - 70_000L, unknown.plannedSendAt);
+        assertEquals(T - ArriveByPlanner.UNKNOWN_PACK_MINUTES * MIN - 70_000L, unknown.plannedSendAt);
+        int expected = ArriveByPlanner.heatMinutes(15, 10, 21);
         PreconditioningSchedule known = unknown.replanned(NOW + MIN, 15, 10, 21);
-        assertEquals(T - 14 * MIN - 70_000L, known.plannedSendAt);
+        assertEquals(T - expected * MIN - 70_000L, known.plannedSendAt);
         assertTrue(known.materiallyDifferent(unknown));
         assertEquals(unknown.createdAt, known.createdAt);
     }

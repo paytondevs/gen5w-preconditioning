@@ -125,28 +125,30 @@ ownership journal, the pending-request timeout and Stop all apply unchanged.
 
 - **Start by** sends Start 70 seconds before the chosen time (activation
   normally follows in about 60–70 seconds).
-- **Arrive by** plans backwards from the arrival time:
-  `ceil((threshold − pack minimum) / rate) + 2` minutes of heating, capped at the
-  car's 30-minute session, plus the 70-second lead. It is re-planned from every
-  temperature reading; within 5 minutes of the send time the plan may only move
-  earlier. An unknown pack temperature plans the full 30 minutes.
+- **Arrive by** plans backwards from the arrival time using `BatteryHeatingModel`,
+  a two-stage lumped thermal RC model with no 30-minute cap (plus the 70-second
+  lead):
+  1. **Coolant loop thermal dead-time:** `clamp(4.0 - 0.08 * T0, 3.0, 5.6)` min
+     from a cold loop (scaled down when the loop is already warm or an optional
+     heater temperature is supplied).
+  2. **Exponential ambient-loss curve:** `dT/dt = r0 - k * (T - T_out)` with
+     default `r0 = 0.72 °C/min` and `k = 0.009 /min`, giving exact time
+     `lag + (1 / k) * ln((T_inf - T0) / (T_inf - T_target))` where
+     `T_inf = T_out + r0 / k`.
+  It is re-planned from every temperature reading using half-degree outside air
+  (`DATC_OUT_TEMP_SNSR`, `raw / 2 - 40 °C`) and a per-vehicle learned `r0`
+  (EMA-updated after completed heating sessions climbing ≥ 3 °C past the initial
+  lag). Within 5 minutes of the send time the plan may only move earlier. An
+  unknown pack temperature plans a 30-minute fallback until the first sample.
 
-The heating rate is an **assumption**, not a calibration. No measured rate exists
-for these cars; the table is a conservative reading of owner reports (EV6 minimum
-14 → 18 °C in 15 minutes; "about 20–30 minutes to 20 °C"; a 4–7 kW heater) and
-slows in the cold:
+While conditioning is active, the Battery screen and `TemperatureChart` display a
+live ETA (blending the model with observed post-lag slope) and a dashed warm-up
+projection curve to the warm threshold.
 
-| Outside air | Assumed rate |
-| --- | --- |
-| ≥ 10 °C | 0.50 °C/min |
-| 0 °C (and unknown) | 0.40 °C/min |
-| −10 °C | 0.30 °C/min |
-| ≤ −20 °C | 0.25 °C/min |
-
-Values in between are interpolated. The outside temperature is index 4 of the
-same cluster array (`DATC_OUT_TEMP_SNSR`), read in the same single round trip.
-It is decoded as raw / 2 − 40 °C, the usual DATC scaling, which is **unverified**
-against the car's own display; the scheduler shows it so owners can compare.
+With **Background temperature log** enabled (default on), `PreconditioningService`
+remains running passively in the background even when unbound and no schedule is
+armed, polling `BATTERY_INFO_RX` every 15 seconds (10 seconds while bound,
+scheduled, or heating) and persisting a 30-minute `TemperatureHistory` snapshot.
 
 At the send time:
 

@@ -107,6 +107,10 @@ public final class MainActivity extends Activity {
     private PreconditioningSchedule schedule;
     private ScheduleLog scheduleLog = ScheduleLog.EMPTY;
     private Integer outsideC;
+    private Float outsidePreciseC;
+    private double learnedR0 = BatteryHeatingModel.DEFAULT_R0_C_PER_MIN;
+    private BatteryHeatingModel.Projection liveProjection;
+    private boolean backgroundLogging = true;
     private Palette palette = Palette.DARK;
     private AppearanceMode appearance = AppearanceMode.FOLLOW_CAR;
     private String language = "en";
@@ -178,6 +182,7 @@ public final class MainActivity extends Activity {
             batteryTemperature = BatteryTemperatureReading.checking().update(null, SystemClock.elapsedRealtime());
             history = TemperatureHistory.Trace.EMPTY;
             schedule = null; scheduleLog = ScheduleLog.EMPTY; outsideC = null;
+            outsidePreciseC = null; liveProjection = null;
             updatePreconditioningViews();
         }
     };
@@ -191,6 +196,9 @@ public final class MainActivity extends Activity {
                 schedule = vehicleService.schedule();
                 scheduleLog = vehicleService.scheduleLog();
                 outsideC = vehicleService.outsideC();
+                outsidePreciseC = vehicleService.outsidePreciseC();
+                learnedR0 = vehicleService.learnedR0();
+                liveProjection = vehicleService.liveProjection();
             }
             updatePreconditioningViews();
             main.postDelayed(this, vehicleService != null && !vehicleService.isProfileChecked() ? 100 : 1000);
@@ -214,6 +222,7 @@ public final class MainActivity extends Activity {
         vehicleProduct = BatteryDisplayPreference.vehicleProduct();
         batteryUnitPreference = BatteryDisplayPreference.fromPreference(prefs.getString("battery_display_unit", null));
         batteryUnit = batteryUnitPreference.resolve(vehicleProduct);
+        backgroundLogging = prefs.getBoolean(PreconditioningService.BACKGROUND_LOGGING_KEY, true);
         carNight = DisplaySignals.night(this, getResources().getConfiguration());
         palette = Palette.of(appearance.dark(carNight));
         ui = new FocusUi(this, palette); adapter.setUi(ui); applyWindowColors();
@@ -236,6 +245,9 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart(); started = true;
+        if (backgroundLogging) {
+            startService(new Intent(this, PreconditioningService.class).setAction(PreconditioningService.IDLE_START));
+        }
         vehicleBound = bindService(new Intent(this, PreconditioningService.class), vehicleConnection, BIND_AUTO_CREATE);
     }
     @Override protected void onStop() {
@@ -685,6 +697,17 @@ public final class MainActivity extends Activity {
         } else if (heating()) {
             ui.setPill(statusPill, preconditioning.requested ? languagePack.text("status.conditioning", "Conditioning") + " · " + preconditioning.elapsed()
                 : languagePack.text("ui.text009", "Conditioning · started by the car"), palette.warm, palette.warmSoft);
+            if (liveProjection != null) {
+                int thresholdTarget = warmThreshold();
+                if (liveProjection.atTarget) {
+                    detail = languagePack.format("status.at_target_detail", "Battery reached %1$s.", batteryUnit.format(thresholdTarget));
+                } else {
+                    int etaMin = Math.max(1, (int) Math.round(liveProjection.etaMs / 60000.0));
+                    String etaClock = ScheduleFormat.time(wall + liveProjection.etaMs, twentyFourHour, zone);
+                    detail = languagePack.format("status.eta_detail", "About %1$s min to %2$s (around %3$s).",
+                        etaMin, batteryUnit.format(thresholdTarget), etaClock);
+                }
+            }
         } else if (armed) {
             ui.setPill(statusPill, languagePack.text("schedule.scheduled", "Scheduled") + " · " + localizedScheduleTitle(schedule) + " " + ScheduleFormat.time(schedule.targetAt, twentyFourHour, zone),
                 palette.accent, palette.accentSoft);
@@ -725,10 +748,24 @@ public final class MainActivity extends Activity {
         int threshold = warmThreshold();
         gauge.setValue(minimum, threshold, heating());
         if (chart != null) {
-            chart.setTrace(history, now, threshold, heating());
-            TemperatureHistory.Sample latest = history.latest();
-            Integer maximum = latest == null || stale || latest.at != batteryTemperature.receivedAt ? null : latest.maximumC;
-            highestText.setText(maximum == null ? "" : languagePack.text("ui.text010", "Highest ") + batteryUnit.format(maximum));
+            BatteryHeatingModel.Projection proj = heating() && !stale ? liveProjection : null;
+            chart.setTrace(history, now, threshold, heating(), proj);
+            if (proj != null) {
+                highestText.setTextColor(palette.warm);
+                if (proj.atTarget) {
+                    highestText.setText(languagePack.format("chart.at_target", "At target (%1$s)", batteryUnit.format(threshold)));
+                } else {
+                    int etaMin = Math.max(1, (int) Math.round(proj.etaMs / 60000.0));
+                    String etaClock = ScheduleFormat.time(wall + proj.etaMs, twentyFourHour, zone);
+                    highestText.setText(languagePack.format("chart.eta", "~%1$s min to %2$s · %3$s",
+                        etaMin, batteryUnit.format(threshold), etaClock));
+                }
+            } else {
+                highestText.setTextColor(palette.muted);
+                TemperatureHistory.Sample latest = history.latest();
+                Integer maximum = latest == null || stale || latest.at != batteryTemperature.receivedAt ? null : latest.maximumC;
+                highestText.setText(maximum == null ? "" : languagePack.text("ui.text010", "Highest ") + batteryUnit.format(maximum));
+            }
         }
         if (summaryMark != null) {
             boolean unsupported = preconditioning.supported == PreconditioningSnapshot.FAIL;
@@ -962,7 +999,8 @@ public final class MainActivity extends Activity {
         if (scheduleMode == PreconditioningSchedule.Mode.START_BY) {
             text = languagePack.format("schedule.will_run", "Preconditioning will be running by %1$s.", ScheduleFormat.time(target, twentyFourHour, zone));
         } else {
-            ArriveByPlanner.Plan plan = ArriveByPlanner.plan(target, freshMinimumC(), outsideC, warmThreshold(), wall);
+            Number out = outsidePreciseC != null ? outsidePreciseC : outsideC;
+            ArriveByPlanner.Plan plan = ArriveByPlanner.plan(target, freshMinimumC(), out, warmThreshold(), wall, learnedR0);
             String reason = languagePack.display(ScheduleFormat.displayPlanReason(plan.reason, batteryUnit));
             text = plan.alreadyWarm || plan.lateStart ? reason
                 : languagePack.format("schedule.starts", "Starts at %1$s. ", ScheduleFormat.time(plan.sendAt, twentyFourHour, zone)) + reason;
@@ -1019,6 +1057,17 @@ public final class MainActivity extends Activity {
         addTarget(importLanguage, new Runnable() { @Override public void run() {
             startActivity(new Intent(MainActivity.this, LanguageImportActivity.class));
         } });
+        list.addView(sectionCaption(languagePack.text("menu.battery", "Battery"), 18));
+        LinearLayout bgLog = settingsRow(list, languagePack.text("settings.bg_logging", "Background temperature log"),
+            backgroundLogging ? languagePack.text("settings.on", "On") : languagePack.text("settings.off", "Off"), false);
+        addTarget(bgLog, new Runnable() { @Override public void run() {
+            backgroundLogging = !backgroundLogging;
+            prefs.edit().putBoolean(PreconditioningService.BACKGROUND_LOGGING_KEY, backgroundLogging).apply();
+            startService(new Intent(MainActivity.this, PreconditioningService.class)
+                .setAction(backgroundLogging ? PreconditioningService.IDLE_START : PreconditioningService.PREFERENCES_CHANGED));
+            rebuildPage();
+        } });
+
         list.addView(sectionCaption(languagePack.text("ui.text040", "Tools"), 18));
         LinearLayout wifi = settingsRow(list, languagePack.text("wifi.title", "Wi-Fi & ADB"), languagePack.text("ui.text041", "Checking"), true);
         wifiValue = (TextView) wifi.findViewWithTag("value");
