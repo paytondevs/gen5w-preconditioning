@@ -75,10 +75,18 @@ final class PreconditioningProfile {
     static final String EV6_CVEV_KR_FRAMEWORK_SHA256 = "e9ff63f7b456327b9a1c683dc2bacf4b30679bb8ff08279799918233ad1de25d";
     static final String EV6_CVEV_KR_SERVICE_SHA256 = "f830984e0401d24156a7101bb6ec03896ce1a70ff7ec732ad9e65072d8b717eb";
 
+    // NEEV ID 260907 (IDN Ioniq 5 AWD): own device and firmware files, captured on 2026-11-27;
+    // the five HEV/BCM transactions and the cluster contract match the other profiles.
+    static final String IONIQ5_NEEV_ID_DEVICE = "wp_daudioplus_neev_id";
+    static final String IONIQ5_NEEV_ID_SOFTWARE = "NEEV.IDN.0000.V005.001.260907";
+    static final String IONIQ5_NEEV_ID_FRAMEWORK_SHA256 = "be4d928adc245c16f43c6585ee9c83366beee492b75bf80d688384d474bc67fe";
+    static final String IONIQ5_NEEV_ID_SERVICE_SHA256 = "e771c1830a8ffa73b9f3fddc7535e585509cda2ab9735ab0570ab79a658b172d";
+
     static boolean supportsDevice(int sdk, String device) {
         return sdk == 19 && (IONIQ5_NEEV23_US_DEVICE.equals(device) || IONIQ5_NEEV_US_DEVICE.equals(device) || EV6_DEVICE.equals(device)
             || IONIQ6_CEEV_US_DEVICE.equals(device) || IONIQ5_NEEV_KR_DEVICE.equals(device)
-            || EV6_CVEV_KR_DEVICE.equals(device) || IONIQ5_NEEV_CA_DEVICE.equals(device));
+            || EV6_CVEV_KR_DEVICE.equals(device) || IONIQ5_NEEV_CA_DEVICE.equals(device)
+            || IONIQ5_NEEV_ID_DEVICE.equals(device));
     }
     // Cancel an unconfirmed request after this long. EV6: five minutes, field-validated.
     // Ioniq 5: activation normally follows in about 60–70 seconds, so two minutes.
@@ -142,6 +150,10 @@ final class PreconditioningProfile {
         if (EV6_CVEV_KR_DEVICE.equals(device)) {
             return EV6_CVEV_KR_SOFTWARE.equals(software) && EV6_CVEV_KR_FRAMEWORK_SHA256.equals(frameworkHash)
                 && EV6_CVEV_KR_SERVICE_SHA256.equals(serviceHash);
+        }
+        if (IONIQ5_NEEV_ID_DEVICE.equals(device)) {
+            return IONIQ5_NEEV_ID_SOFTWARE.equals(software) && IONIQ5_NEEV_ID_FRAMEWORK_SHA256.equals(frameworkHash)
+                && IONIQ5_NEEV_ID_SERVICE_SHA256.equals(serviceHash);
         }
         if (EV6_251120_SOFTWARE.equals(software)
             && EV6_251120_FRAMEWORK_SHA256.equals(frameworkHash)

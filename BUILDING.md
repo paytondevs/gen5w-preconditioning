@@ -188,10 +188,10 @@ API 19 / 260903 identity it selects `daudio_wp_daudioplus_neev_us`, as on 260507
 On the exact NEEV CA (Ioniq 5) API 19 / 260903 identity it selects
 `daudio_wp_daudioplus_neev_ca`. On the exact EV6 KR API 19 /
 260902 identity it selects `daudio_wp_daudioplus_cvev_kr`, with the same key and
-hold duration. The NEEV KR (Ioniq 5) 260902
-identity has no entry, because its porting kit report recorded no TUNE press,
-and neither does the NEEV US (Ioniq 5) 240822 identity, because its porting kit
-report didn't confirm a TUNE hold.
+hold duration. The NEEV KR (Ioniq 5) 260902 and NEEV ID (Ioniq 5) 260907
+identities have no entries, because their porting kit reports recorded no TUNE
+press, and neither does the NEEV US (Ioniq 5) 240822 identity, because its
+porting kit report didn't confirm a TUNE hold.
 
 Publish `Launchpad-install-usb.zip`, `Launchpad-manual-install-usb.zip`, `Launchpad-port-kit-usb.zip`,
 `paytondev.launchpad.zip` (for manual ADB installs) and `dist/Launchpad.apk`
