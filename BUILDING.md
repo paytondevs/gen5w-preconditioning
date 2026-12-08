@@ -184,7 +184,7 @@ the exact EV6 US API 19 / 251120 and 241120 identities, and on the
 exact NEEV US (Ioniq 5) API 19 / 260507 identity it selects
 `daudio_wp_daudioplus_neev_us`. On the exact CEEV US (Ioniq 6) API 19 / 260507
 identity it selects `daudio_wp_daudioplus_ceev_us`. On the exact NEEV US (Ioniq 5)
-API 19 / 260903 identity it selects `daudio_wp_daudioplus_neev_us`, as on 260507.
+API 19 / 260903 and 251120 identities it selects `daudio_wp_daudioplus_neev_us`, as on 260507.
 On the exact NEEV CA (Ioniq 5) API 19 / 260903 identity it selects
 `daudio_wp_daudioplus_neev_ca`. On the exact EV6 KR API 19 /
 260902 identity it selects `daudio_wp_daudioplus_cvev_kr`, with the same key and
