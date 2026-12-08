@@ -45,6 +45,7 @@ The cars and head-unit software versions below are **verified ports**: Launchpad
 | vehicle | model years | market | head unit | preconditioning | battery temperature | status |
 | --- | --- | --- | --- | --- | --- | --- |
 | Hyundai IONIQ 5 | 2023–2024 | US | NEEV23 (`wp_daudioplus_neev23_us`) | ✅ | ✅ | ✅ supported |
+| Hyundai IONIQ 6 | 2023 | US | CEEV (`wp_daudioplus_ceev_us`) | ✅ | ✅ | ✅ supported |
 
 </details>
 
@@ -419,6 +420,49 @@ the original 800 ms hold.
 `removeNavigationClusterListener` 38. Launchpad reads it with the same listener
 callback and array layout as the other profiles. The warm notice uses the 20°C /
 68°F default, and the pending timeout is two minutes, the same as the Ioniq 5.
+
+No report, firmware, raw logs, or disassembly are included.
+
+### CEEV US 260206 profile
+
+Vehicle: **US 2023 Hyundai Ioniq 6 Limited AWD**
+([port request #70](../../issues/70)).
+
+The profile requires Android API 19, the CEEV US device `wp_daudioplus_ceev_us`,
+and `ro.build.product=CEEV.USA.0000.V015.011.260206` (build `KVT49L`; the
+settings screen shows `ro.build.product2` / `ro.build.product3`,
+`CEEV.USA.S5W_M.V015.011.260206`), plus both fingerprints from a read-only
+porting kit report (kit 2.0.0) collected on 2026-11-21:
+
+| File | SHA-256 |
+| --- | --- |
+| `/system/framework/automotive.odex` | `0eee07a43891c97ee87721965014d22611b5f49785a2e959b891a7e6f8c70681` |
+| `/system/framework/automotive-service.odex` | `f2d869607dae1440607e5b5b12f77077d4dc747838adf93ed31e9b1c741e07ed` |
+
+These framework files differ from the CEEV US 260507 ones and from every other
+profile's. The CEEV US 260507 check (its own software and hashes) is unchanged;
+this profile is a separate exact match on the same device, and neither hash pair
+can be mixed with the other. The report shows `com.hkmc.micom.hev` /
+`com.hkmc.hev.IHEVService` and `com.hkmc.micom.bcm` / `com.hkmc.bcm.IBCMService`
+present, and every transaction Launchpad uses keeps its code: HEV 3
+`getHEVStatus`, 62 `setBattCondEvStation`, 65 `setBattCondRouteDis`, 66
+`setBattCondRemainTime`, and BCM 109 `getBattCondIndSta`. No command or enum
+remapping was made. Status reads use the same `getHEVStatus` ID arguments as the
+other profiles (94 enabled, 44 ready, 115 failure).
+
+**TUNE:** holding TUNE during the kit run recorded one hold of key 17 (3.7 s) on
+the main `daudio_wp_daudioplus_ceev_us` input device (event1), not its `_can` or
+`_knob` devices, as on CEEV US 260507. `knob.conf` selects that device on this
+exact identity (API 19, `wp_daudioplus_ceev_us`,
+`CEEV.USA.0000.V015.011.260206`), with key 17 and the original 800 ms hold.
+
+**Battery temperature:** the report shows `com.hkmc.micom.cluster` /
+`com.hkmc.cluster.IClusterService` present with an unchanged contract:
+`addNavigationClusterListener` 37, `requestBatteryInfoReq()` 109 and
+`removeNavigationClusterListener` 38. Launchpad reads it with the same listener
+callback and array layout as the other profiles. As on the CEEV US device's
+260507 release, the warm notice uses 20°C / 68°F and the pending timeout is two
+minutes.
 
 No report, firmware, raw logs, or disassembly are included.
 

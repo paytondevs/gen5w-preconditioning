@@ -61,6 +61,11 @@ final class PreconditioningProfile {
     static final String IONIQ6_CEEV_US_SOFTWARE = "CEEV.USA.0000.V015.012.260507";
     static final String IONIQ6_CEEV_US_FRAMEWORK_SHA256 = "408b426e14b3f8dfdf1926e608e4f02689e89fc386b7f93a97f261ac5b6e4287";
     static final String IONIQ6_CEEV_US_SERVICE_SHA256 = "afbc60509dd8a8fbac842523bf618424c088685d832a125a84d1d11dc1770bd4";
+    // CEEV US 260206 (US 2023 Ioniq 6 Limited AWD): same device, older software with its
+    // own framework files; the porting kit report of 2026-11-21 showed the same transactions.
+    static final String IONIQ6_CEEV_US_260206_SOFTWARE = "CEEV.USA.0000.V015.011.260206";
+    static final String IONIQ6_CEEV_US_260206_FRAMEWORK_SHA256 = "0eee07a43891c97ee87721965014d22611b5f49785a2e959b891a7e6f8c70681";
+    static final String IONIQ6_CEEV_US_260206_SERVICE_SHA256 = "f2d869607dae1440607e5b5b12f77077d4dc747838adf93ed31e9b1c741e07ed";
     // NEEV KR 260902 (KR 2022 Ioniq 5 Prestige): own firmware files, captured on 2026-10-30;
     // the five HEV/BCM transactions and the cluster contract match the other profiles.
     static final String IONIQ5_NEEV_KR_DEVICE = "wp_daudioplus_neev_kr";
@@ -132,6 +137,9 @@ final class PreconditioningProfile {
                 && IONIQ5_NEEV23_US_260903_SERVICE_SHA256.equals(serviceHash);
         }
         if (IONIQ6_CEEV_US_DEVICE.equals(device)) {
+            if (IONIQ6_CEEV_US_260206_SOFTWARE.equals(software)
+                && IONIQ6_CEEV_US_260206_FRAMEWORK_SHA256.equals(frameworkHash)
+                && IONIQ6_CEEV_US_260206_SERVICE_SHA256.equals(serviceHash)) return true;
             return IONIQ6_CEEV_US_SOFTWARE.equals(software) && IONIQ6_CEEV_US_FRAMEWORK_SHA256.equals(frameworkHash)
                 && IONIQ6_CEEV_US_SERVICE_SHA256.equals(serviceHash);
         }
