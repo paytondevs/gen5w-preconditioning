@@ -223,6 +223,23 @@
     "detail.cancelling": "No activation confirmed within %1$s. Cancelling; waiting for the car’s Off indicator.",
     "detail.request_wait": "Request sent; conditioning is not active. Vehicle conditions may prevent activation. Cancels after %1$s without confirmed activation.",
     "time.minute": "%1$s minute",
-    "time.minutes": "%1$s minutes"
+    "time.minutes": "%1$s minutes",
+    "dynamic.text025": "Unverified",
+    "record.force_held": "Start was held",
+    "warning.unverified_title": "Unverified vehicle",
+    "warning.unverified_body": "This vehicle or firmware has not been verified with Precondition. It may not work and, in extreme cases, may damage your vehicle. Hold below for 3 seconds to proceed at your own risk.",
+    "warning.hold_proceed": "Hold 3s to proceed",
+    "ui.hold_countdown": "Hold · %1$ss",
+    "ui.hold_override_hint": "Hold Start for 3 seconds to override",
+    "dynamic.text026": "Battery temperature unknown, so it allows 30 min.",
+    "chart.eta": "~%1$s min to %2$s · %3$s",
+    "chart.at_target": "At target (%1$s)",
+    "status.eta_detail": "About %1$s min to %2$s (around %3$s).",
+    "status.at_target_detail": "Battery reached %1$s.",
+    "notification.monitoring": "Monitoring battery temperature",
+    "notification.monitoring_temp": "Monitoring battery · %1$s",
+    "settings.bg_logging": "Background temperature log",
+    "settings.on": "On",
+    "settings.off": "Off"
   }
 }

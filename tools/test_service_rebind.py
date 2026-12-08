@@ -81,7 +81,7 @@ public class Notification { public static class Builder { public Builder(Context
  public Builder setContentIntent(PendingIntent p){return this;} public Builder addAction(int i,CharSequence s,PendingIntent p){return this;}
  public Notification build(){return new Notification();} } }""",
  'android/app/Service': """import android.content.*; import android.os.*;
-public abstract class Service extends Context { public static final int START_NOT_STICKY=2; public int stops; public boolean fg;
+public abstract class Service extends Context { public static final int START_STICKY=1, START_NOT_STICKY=2; public int stops; public boolean fg;
  public void onCreate(){} public void onDestroy(){} public abstract IBinder onBind(Intent i);
  public boolean onUnbind(Intent i){return false;} public void onRebind(Intent i){}
  public int onStartCommand(Intent i,int f,int s){return START_NOT_STICKY;}
@@ -98,12 +98,15 @@ public abstract class Service extends Context { public static final int START_NO
  static long now(){return offset+android.os.SystemClock.now;} }""",
  'com/paytondev/launchpad/VehicleClientFactory': """final class VehicleClientFactory { static FakeVehicle current;
  static VehiclePort create(){return current;} }""",
- 'com/paytondev/launchpad/FakeVehicle': """final class FakeVehicle implements VehiclePort { int polls, prechecks, starts, ready=1, minimum=15; Integer outside=1;
+ 'com/paytondev/launchpad/FakeVehicle': """final class FakeVehicle implements VehiclePort { int reads, polls, prechecks, starts, stops, ready=1, enabled=2, indicator=0, minimum=15; Integer outside=1;
+ boolean verified=true; String firmwareId="19|wp_daudioplus_unknown|SW1|h1|h2";
  public String unavailableReason(){return "";}
- public Reading read(){return new Reading(2,0,ready,-1);}
+ public boolean isProfileVerified(){return verified;}
+ public String firmwareIdentity(){return firmwareId;}
+ public Reading read(){reads++;return new Reading(enabled,indicator,ready,-1);}
  public Integer readMinimumBatteryTemperatureC(){prechecks++;return minimum;}
- public BatteryTemperature.Sample readTemperatures(){polls++;return new BatteryTemperature.Sample(minimum,null,outside);}
- public void beginManual(){starts++;} public void maintainManual(){} public void stopAndRelease(){}
+ public BatteryTemperature.Sample readTemperatures(){polls++;return new BatteryTemperature.Sample(minimum,null,outside,outside==null?null:outside.floatValue(),65.0f,indicator);}
+ public void beginManual(){starts++;} public void maintainManual(){} public void stopAndRelease(){stops++;}
  public long maintenanceIntervalMs(){return 5000;} }""",
 }
 for name, body in stubs.items():
@@ -145,6 +148,17 @@ public class ServiceRebindTest {
  static void kill(){Handler.all.clear();}
  static void reset(){kill();Context.prefs.clear();AlarmManager.instance=new AlarmManager();NotificationManager.instance=new NotificationManager();}
  public static void main(String[] a)throws Exception{int passed=0;
+  // Background logging ON (default): idle service stays alive and polls every 15s when unbound.
+  reset(); FakeVehicle bgCar=new FakeVehicle(); PreconditioningService bgSvc=create(bgCar);
+  check(bound(bgSvc)&&bgCar.polls==1,"first bind polls temperature");
+  Handler.advance(10_500); check(bgCar.polls==2,"poll repeats every ten seconds while bound");
+  unbind(bgSvc);
+  check(!bound(bgSvc)&&bgSvc.stops==0&&bgSvc.fg,"idle service stays alive when background logging is on");
+  int bgBefore=bgCar.polls; Handler.advance(32_000);
+  check(bgCar.polls>=bgBefore+2,"idle service keeps polling every 15s while closed");passed++;
+
+  // Background logging OFF: idle service stops on unbind, active session keeps alive and resumes on rebind.
+  reset(); Context.prefs.put(PreconditioningService.BACKGROUND_LOGGING_KEY, false);
   FakeVehicle car=new FakeVehicle(); PreconditioningService s=create(car);
   check(bound(s)&&car.polls==1,"first bind polls temperature");
   Handler.advance(10_500); check(car.polls==2,"poll repeats about every ten seconds while bound");
@@ -152,17 +166,21 @@ public class ServiceRebindTest {
   check(car.starts==1&&requested(s),"session requested");passed++;
   int beforeLeave=car.polls; unbind(s);
   check(!bound(s)&&s.stops==0,"service stays alive for the session after unbind");
-  Handler.advance(35_000); check(car.polls==beforeLeave,"no display polling while away");passed++;
+  Handler.advance(33_000);
+  check(car.polls>=beforeLeave+3,"active session continues temperature polling while closed");
+  int beforeReturn=car.polls;
   returnToApp(s);
   check(bound(s),"returning to Launchpad during the session rebinds");
-  check(car.polls==beforeLeave+1,"returning to Launchpad polls immediately");
-  Handler.advance(10_500); check(car.polls==beforeLeave+2,"poll is rescheduled after rebind");
+  check(car.polls==beforeReturn+1,"returning to Launchpad polls immediately");
+  int afterRebind=car.polls;
+  Handler.advance(10_500); check(car.polls==afterRebind+1,"poll is rescheduled after rebind");
   check(requested(s),"rebind leaves the session requested");passed++;
   FakeVehicle idle=new FakeVehicle(); PreconditioningService t=create(idle); unbind(t);
-  check(t.stops==1&&!bound(t),"idle service still stops after unbind");passed++;
+  check(t.stops==1&&!bound(t),"idle service stops after unbind when background logging is off");passed++;
 
   // Start-by fires at target - 70 s while Launchpad is closed.
-  reset(); car=new FakeVehicle(); s=create(car);
+  reset(); Context.prefs.put(PreconditioningService.BACKGROUND_LOGGING_KEY, false);
+  car=new FakeVehicle(); s=create(car);
   long target=wall()+10*MIN; command(s,arm("START_BY",target));
   PreconditioningSchedule armed=schedule(s);
   check(armed!=null&&armed.plannedSendAt==target-70_000,"start-by is armed 70 s before the target");
@@ -177,15 +195,17 @@ public class ServiceRebindTest {
   check(kinds(s).equals("ARMED,FIRED"),"log: "+kinds(s));
   check(AlarmManager.instance.nextAt==-1&&NotificationManager.instance.posted==1,"alarm cancelled and outcome notified");passed++;
 
-  // Cancelling while closed stops the service.
-  reset(); car=new FakeVehicle(); s=create(car); command(s,arm("START_BY",wall()+10*MIN)); unbind(s);
+  // Cancelling while closed stops the service when background logging is off.
+  reset(); Context.prefs.put(PreconditioningService.BACKGROUND_LOGGING_KEY, false);
+  car=new FakeVehicle(); s=create(car); command(s,arm("START_BY",wall()+10*MIN)); unbind(s);
   command(s,action(PreconditioningService.SCHEDULE_CANCEL));
   check(schedule(s)==null&&!stored()&&s.stops==1,"cancel clears the schedule and stops the idle service");
   check(AlarmManager.instance.nextAt==-1&&kinds(s).equals("ARMED,CANCELLED"),"cancel clears the alarm: "+kinds(s));
   check(car.starts==0,"cancel sends nothing");passed++;
 
   // Process killed while armed: the alarm brings it back and it sends.
-  reset(); car=new FakeVehicle(); s=create(car); target=wall()+10*MIN;
+  reset(); Context.prefs.put(PreconditioningService.BACKGROUND_LOGGING_KEY, false);
+  car=new FakeVehicle(); s=create(car); target=wall()+10*MIN;
   command(s,arm("START_BY",target)); unbind(s); kill();
   SystemClock.now+=(target-70_000)-wall()+30_000;
   FakeVehicle revived=new FakeVehicle(); PreconditioningService r=started(revived,PreconditioningService.SCHEDULE_FIRE);
@@ -193,7 +213,8 @@ public class ServiceRebindTest {
   check(kinds(r).equals("ARMED,RESTORED,FIRED")&&!stored(),"log: "+kinds(r));passed++;
 
   // Restored after the grace window: missed, nothing sent.
-  reset(); car=new FakeVehicle(); s=create(car); target=wall()+10*MIN;
+  reset(); Context.prefs.put(PreconditioningService.BACKGROUND_LOGGING_KEY, false);
+  car=new FakeVehicle(); s=create(car); target=wall()+10*MIN;
   command(s,arm("START_BY",target)); unbind(s); kill();
   SystemClock.now+=target+PreconditioningSchedule.GRACE_MS+MIN-wall();
   revived=new FakeVehicle(); r=started(revived,PreconditioningService.SCHEDULE_RESTORE);
@@ -201,7 +222,8 @@ public class ServiceRebindTest {
   check(kinds(r).endsWith("MISSED")&&r.stops==1&&NotificationManager.instance.posted==1,"missed is logged and notified: "+kinds(r));passed++;
 
   // Not READY at the send time: one deferral line, then sends once READY.
-  reset(); car=new FakeVehicle(); s=create(car); target=wall()+5*MIN;
+  reset(); Context.prefs.put(PreconditioningService.BACKGROUND_LOGGING_KEY, false);
+  car=new FakeVehicle(); s=create(car); target=wall()+5*MIN;
   command(s,arm("START_BY",target)); unbind(s); car.ready=0;
   Handler.advance(target-70_000-wall()+20_000);
   check(car.starts==0&&schedule(s)!=null&&stored(),"nothing sent while the car is not READY");
@@ -210,43 +232,95 @@ public class ServiceRebindTest {
   check(car.starts==1&&kinds(s).equals("ARMED,DEFERRED,FIRED"),"sends once READY: "+kinds(s));passed++;
 
   // Warm pack at the send time: skipped and notified, nothing sent.
-  reset(); car=new FakeVehicle(); car.minimum=25; s=create(car); target=wall()+5*MIN;
+  reset(); Context.prefs.put(PreconditioningService.BACKGROUND_LOGGING_KEY, false);
+  car=new FakeVehicle(); car.minimum=25; s=create(car); target=wall()+5*MIN;
   command(s,arm("START_BY",target)); unbind(s);
   Handler.advance(target-70_000-wall()+2000);
   check(car.starts==0&&schedule(s)==null&&!stored(),"a warm pack is skipped");
   check(kinds(s).equals("ARMED,SKIPPED")&&NotificationManager.instance.posted==1,"skip logged and notified: "+kinds(s));passed++;
 
   // A manual Start cancels the schedule first.
-  reset(); car=new FakeVehicle(); s=create(car); command(s,arm("START_BY",wall()+30*MIN));
+  reset(); Context.prefs.put(PreconditioningService.BACKGROUND_LOGGING_KEY, false);
+  car=new FakeVehicle(); s=create(car); command(s,arm("START_BY",wall()+30*MIN));
   command(s,action(PreconditioningService.START));
   check(car.starts==1&&schedule(s)==null&&kinds(s).equals("ARMED,CANCELLED"),"manual Start cancels: "+kinds(s));passed++;
 
-  // Arrive-by re-plans as readings change and moves the alarm.
-  reset(); car=new FakeVehicle(); car.minimum=5; car.outside=10; s=create(car); target=wall()+60*MIN;
+  // Arrive-by is uncapped (>30 min in cold weather), re-plans as readings change and moves the alarm.
+  reset(); car=new FakeVehicle(); car.minimum=0; car.outside=0; s=create(car); target=wall()+120*MIN;
   command(s,arm("ARRIVE_BY",target));
-  check(schedule(s).plannedSendAt==target-30*MIN-70_000,"cold pack plans the capped 30 minutes");
+  int coldMin=ArriveByPlanner.heatMinutes(0,0,20);
+  check(coldMin>30,"freezing pack plans past 30 min: "+coldMin);
+  check(schedule(s).plannedSendAt==target-coldMin*MIN-70_000,"freezing pack plans uncapped duration");
   int sets=AlarmManager.instance.sets; car.minimum=15; Handler.advance(10_500);
-  check(schedule(s).plannedSendAt==target-12*MIN-70_000,"warmer pack re-plans later: "+schedule(s).plannedSendAt);
+  int warmMin=ArriveByPlanner.heatMinutes(15,0,20);
+  check(schedule(s).plannedSendAt==target-warmMin*MIN-70_000,"warmer pack re-plans later: "+schedule(s).plannedSendAt);
   check(kinds(s).equals("ARMED,REPLANNED")&&AlarmManager.instance.sets==sets+1,"re-plan logged and alarm moved: "+kinds(s));
   check(PreconditioningSchedule.decode((String)Context.prefs.get(PreconditioningService.SCHEDULE_KEY)).plannedSendAt
    ==schedule(s).plannedSendAt,"the re-plan is stored");passed++;
 
+  // Active heating session publishes a live warm-up projection and clears it when stopped.
+  reset(); car=new FakeVehicle(); car.minimum=10; car.outside=5; s=create(car);
+  PreconditioningService.LocalBinder tb=(PreconditioningService.LocalBinder)s.onBind(new Intent()); Handler.drain();
+  command(s,action(PreconditioningService.START)); car.indicator=1;
+  Handler.advance(40_000);
+  check(tb.liveProjection()!=null&&tb.liveProjection().etaMs>0,"live projection available during heating");
+  command(s,action(PreconditioningService.STOP)); car.indicator=0; Handler.advance(15_000);
+  check(tb.liveProjection()==null,"live projection clears once heating stops");passed++;
+
   // A time too soon is rejected by the service, whatever the UI allowed.
   reset(); car=new FakeVehicle(); s=create(car); command(s,arm("START_BY",wall()+MIN));
   check(schedule(s)==null&&!stored()&&kinds(s).equals("REJECTED")&&AlarmManager.instance.sets==0,"too-soon target rejected");passed++;
+
+  // Unverified vehicle blocks all OEM calls until accepted, persists on same firmware,
+  // and re-prompts when the firmware identity changes.
+  reset(); car=new FakeVehicle(); car.verified=false; car.firmwareId="19|dev_x|SW1|h1|h2";
+  s=create(car);
+  PreconditioningService.LocalBinder b=(PreconditioningService.LocalBinder)s.onBind(new Intent()); Handler.drain();
+  check(b.needsUnverifiedWarning()&&!b.isVehicleAllowed(),"unverified vehicle requires warning before OEM traffic");
+  command(s,action(PreconditioningService.START));
+  command(s,action(PreconditioningService.FORCE_START));
+  command(s,arm("START_BY",wall()+10*MIN));
+  check(car.reads==0&&car.polls==0&&car.starts==0&&schedule(s)==null,"zero OEM calls before warning acceptance");
+  command(s,action(PreconditioningService.ACCEPT_UNVERIFIED));
+  check(!b.needsUnverifiedWarning()&&b.isVehicleAllowed(),"warning cleared after acceptance");
+  check(car.reads>=1&&car.polls>=1,"polling starts immediately after acceptance");
+  // Restart on the same firmware: warning does not reappear.
+  kill(); FakeVehicle sameFw=new FakeVehicle(); sameFw.verified=false; sameFw.firmwareId="19|dev_x|SW1|h1|h2";
+  PreconditioningService s2=create(sameFw);
+  PreconditioningService.LocalBinder b2=(PreconditioningService.LocalBinder)s2.onBind(new Intent()); Handler.drain();
+  check(!b2.needsUnverifiedWarning()&&b2.isVehicleAllowed()&&sameFw.reads>=1,"same firmware never re-prompts");
+  // Firmware changes to another unverified build: re-prompts and blocks OEM calls again.
+  kill(); FakeVehicle newFw=new FakeVehicle(); newFw.verified=false; newFw.firmwareId="19|dev_x|SW2|h3|h4";
+  PreconditioningService s3=create(newFw);
+  PreconditioningService.LocalBinder b3=(PreconditioningService.LocalBinder)s3.onBind(new Intent()); Handler.drain();
+  check(b3.needsUnverifiedWarning()&&!b3.isVehicleAllowed()&&newFw.reads==0&&newFw.polls==0,"firmware change re-prompts");passed++;
+
+  // FORCE_START overrides disabled Start (enabled=0, ready=0) and cancels armed schedule first.
+  reset(); car=new FakeVehicle(); car.enabled=0; car.ready=0; s=create(car);
+  command(s,arm("START_BY",wall()+30*MIN));
+  command(s,action(PreconditioningService.START));
+  check(car.starts==0,"normal START still blocked when enabled=0/ready=0");
+  command(s,arm("START_BY",wall()+30*MIN));
+  command(s,action(PreconditioningService.FORCE_START));
+  check(car.starts==1&&requested(s)&&schedule(s)==null,"FORCE_START overrides disabled car and cancels schedule");
+  Handler.advance(6000);
+  check(requested(s)&&car.stops==0,"forced session stays active across refresh despite enabled=0/ready=0");
+  command(s,action(PreconditioningService.STOP));
+  Handler.advance(1000);
+  check(!requested(s)&&car.stops==1,"STOP cleanly ends a forced session");passed++;
 
   System.out.println(passed+" service scenarios passed (host fixtures, no car access)");
  }
 }""")
 production = ROOT/'app/src/main/java/com/paytondev/launchpad'
 names = ('PreconditioningService', 'PreconditioningController', 'PreconditioningSnapshot', 'VehiclePort',
-         'BatteryTemperature', 'BatteryTemperatureReading', 'TemperatureHistory', 'PreconditioningSchedule',
-         'ArriveByPlanner', 'ScheduleLog', 'ScheduleFormat', 'BatteryDisplayUnit')
+         'BatteryTemperature', 'BatteryTemperatureReading', 'BatteryHeatingModel', 'TemperatureHistory',
+         'PreconditioningSchedule', 'ArriveByPlanner', 'ScheduleLog', 'ScheduleFormat', 'BatteryDisplayUnit')
 sources = [str(p) for p in (work/'src').rglob('*.java')] + [str(production/f'{n}.java') for n in names]
 classes = work/'classes'; classes.mkdir()
 subprocess.run([JAVAC, '-d', str(classes), *sources], check=True, timeout=60)
 result = subprocess.run([JAVA, '-cp', str(classes), 'com.paytondev.launchpad.ServiceRebindTest'],
                         check=True, capture_output=True, text=True, timeout=15)
-(work/'results.json').write_text(json.dumps({'passed': True, 'scenarios': 13,
+(work/'results.json').write_text(json.dumps({'passed': True, 'scenarios': 16,
     'scope': 'host Android fixtures, no car access', 'output': result.stdout}, indent=2) + '\n')
 print(result.stdout)

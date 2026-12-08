@@ -21,4 +21,11 @@ public class BatteryTemperatureSourceTest {
         assertNull(BatteryTemperature.decodeOutside(new int[]{96, 20, 16620, 0, 108, 0, 202}));
         assertNull(BatteryTemperature.decodeOutside(null));
     }
+    @Test public void preciseOutsideSocAndClusterIndicatorDecodeFromSameArray() {
+        int[] raw = new int[]{121, 14, 16620, 0, 113, 1, 410, 0};
+        assertEquals(16.5f, BatteryTemperature.decodeOutsidePrecise(raw), 1e-6f);
+        assertEquals(60.5f, BatteryTemperature.decodeSocPercent(raw), 1e-6f);
+        assertEquals(Integer.valueOf(1), BatteryTemperature.decodeClusterIndicator(raw));
+        assertNull(BatteryTemperature.decodeClusterIndicator(new int[]{120, 14, 16620, 0, 108, 7, 410, 0}));
+    }
 }

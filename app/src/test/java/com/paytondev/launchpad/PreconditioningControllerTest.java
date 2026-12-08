@@ -8,9 +8,10 @@ public class PreconditioningControllerTest {
         Reading reading = new Reading(2, 0, 1, -1);
         String unavailable = "";
         int starts, stops, maintenance;
-        boolean readFails, startFails, stopFails;
+        boolean readFails, startFails, stopFails, verified = true;
         long interval, timeout = PreconditioningController.ACTIVATION_TIMEOUT_MS;
         int warmThreshold = BatteryTemperature.EXPECTED_HEATING_THRESHOLD_C;
+        @Override public boolean isProfileVerified() { return verified; }
         @Override public long activationTimeoutMs() { return timeout; }
         @Override public int warmThresholdC() { return warmThreshold; }
         @Override public String unavailableReason() { return unavailable; }
@@ -238,5 +239,61 @@ public class PreconditioningControllerTest {
         PreconditioningController c = ready(car, new Journal()); assertFalse(c.start(1000));
         car.reading = new VehiclePort.Reading(2, 0, 0, -1); c.refresh(2000); assertFalse(c.start(2000));
         assertEquals(0, car.starts);
+    }
+    @Test public void forceStartOverridesDisabledConditionsAndMaintainsSession() {
+        // Simulates a car reporting conditioning Off (raw 0) and not READY.
+        FakeVehicle car = new FakeVehicle(); car.interval = 5000;
+        car.reading = new VehiclePort.Reading(0, 0, 0, -1);
+        Journal journal = new Journal();
+        PreconditioningController c = ready(car, journal);
+        assertFalse(c.snapshot(1000).canStart);
+        assertTrue(c.forceStart(1000));
+        assertFalse(c.forceStart(1001)); // Duplicate forceStart must not retransmit.
+        assertEquals(1, car.starts);
+        assertTrue(journal.pending);
+        c.refresh(6000);
+        assertEquals(PreconditioningSnapshot.State.WAITING, c.snapshot(6000).state);
+        assertEquals(0, car.stops); // Must not auto-cancel due to overridden enabled/ready.
+        assertEquals(1, car.maintenance);
+        car.reading = new VehiclePort.Reading(0, 1, 0, -1);
+        c.refresh(11000);
+        assertEquals(PreconditioningSnapshot.State.ACTIVE, c.snapshot(11000).state);
+        assertEquals(2, car.maintenance);
+        // Car turning indicator back to Off after Active still releases ownership cleanly.
+        car.reading = new VehiclePort.Reading(0, 0, 0, -1);
+        c.refresh(12000);
+        assertEquals(1, car.stops);
+        c.refresh(13000);
+        assertEquals(PreconditioningSnapshot.State.ENDED, c.snapshot(13000).state);
+        assertFalse(journal.pending);
+    }
+    @Test public void forceStartStillTimesOutAndAllowsManualStopWhenReadsFail() {
+        FakeVehicle car = new FakeVehicle(); car.interval = 5000; car.readFails = true;
+        Journal journal = new Journal();
+        PreconditioningController c = new PreconditioningController(car, journal);
+        c.refresh(1000);
+        assertFalse(c.snapshot(1000).canStart);
+        assertTrue(c.forceStart(1000));
+        assertEquals(1, car.starts);
+        c.refresh(6000);
+        assertEquals(1, car.maintenance);
+        assertTrue(c.snapshot(6000).canStop);
+        c.refresh(301000);
+        assertEquals(1, car.stops);
+        assertTrue(journal.pending);
+        car.readFails = false;
+        c.refresh(302000);
+        assertEquals(PreconditioningSnapshot.State.TIMED_OUT, c.snapshot(302000).state);
+        assertFalse(journal.pending);
+    }
+    @Test public void unverifiedVehicleReportsUnverifiedProfileAndCanStillStart() {
+        FakeVehicle car = new FakeVehicle(); car.verified = false;
+        PreconditioningController c = ready(car, new Journal());
+        PreconditioningSnapshot s = c.snapshot(1000);
+        assertEquals(PreconditioningSnapshot.UNVERIFIED, s.supported);
+        assertEquals("Unverified", s.supportedValue());
+        assertTrue(s.canStart);
+        assertTrue(c.start(1000));
+        assertEquals(1, car.starts);
     }
 }

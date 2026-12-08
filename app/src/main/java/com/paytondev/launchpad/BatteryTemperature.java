@@ -18,18 +18,44 @@ final class BatteryTemperature {
      * Only read from an array whose battery fields already decode.
      */
     static Integer decodeOutside(int[] values) {
+        Float precise = decodeOutsidePrecise(values);
+        return precise == null ? null : Math.round(precise);
+    }
+    /** Half-degree °C outside-air temperature from index 4 (DATC_OUT_TEMP_SNSR). */
+    static Float decodeOutsidePrecise(int[] values) {
         if (decode(values) == null) return null;
         int raw = values[4];
         if (raw <= 0 || raw >= 255) return null;
-        int celsius = Math.round(raw / 2f - 40f);
-        return celsius < -40 || celsius > 60 ? null : celsius;
+        float celsius = raw / 2f - 40f;
+        return celsius < -40f || celsius > 60f ? null : celsius;
     }
-    /** One cluster reply: pack minimum, optional pack maximum, outside air. Any may be null. */
+    /** Display SoC percentage (0.0–100.0%) from index 0 (XEV_SOCDIS, 0.5% steps). */
+    static Float decodeSocPercent(int[] values) {
+        if (decode(values) == null) return null;
+        return values[0] / 2f;
+    }
+    /** Cluster conditioning indicator (0 or 1) from index 5 (VCU_BATT_COND_IND_STA). */
+    static Integer decodeClusterIndicator(int[] values) {
+        if (decode(values) == null) return null;
+        int raw = values[5];
+        return raw == 0 || raw == 1 ? raw : null;
+    }
+    /** One cluster reply: pack minimum, optional pack maximum, outside air, SoC, indicator. Any may be null. */
     static final class Sample {
-        static final Sample EMPTY = new Sample(null, null, null);
+        static final Sample EMPTY = new Sample(null, null, null, null, null, null);
         final Integer minimumC, maximumC, outsideC;
+        final Float outsidePreciseC, socPercent;
+        final Integer clusterIndicator;
         Sample(Integer minimumC, Integer maximumC, Integer outsideC) {
+            this(minimumC, maximumC, outsideC, outsideC == null ? null : outsideC.floatValue(), null, null);
+        }
+        Sample(Integer minimumC, Integer maximumC, Integer outsideC,
+               Float outsidePreciseC, Float socPercent, Integer clusterIndicator) {
             this.minimumC = minimumC; this.maximumC = maximumC; this.outsideC = outsideC;
+            this.outsidePreciseC = outsidePreciseC != null ? outsidePreciseC
+                : (outsideC == null ? null : outsideC.floatValue());
+            this.socPercent = socPercent;
+            this.clusterIndicator = clusterIndicator;
         }
     }
     static boolean isWarm(Integer celsius, int thresholdC) {

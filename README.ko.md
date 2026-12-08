@@ -10,9 +10,9 @@ TUNE 노브를 길게 누르고 **Start**를 누르면 Launchpad가 차량에 �
 
 ## 내 차에서 사용할 수 있나요?
 
-**먼저 [호환성 표](COMPATIBILITY.md#compatibility-chart)를 확인하세요.** 현재 Launchpad가 지원하는 차량과 헤드유닛 소프트웨어 버전이 나열되어 있습니다. 연식보다 헤드유닛 소프트웨어 버전이 중요합니다.
+**먼저 [호환성 표](COMPATIBILITY.md#compatibility-chart)를 확인하세요.** 검증된 차량과 헤드유닛 소프트웨어 버전이 나열되어 있습니다. 연식보다 헤드유닛 소프트웨어 버전이 중요합니다.
 
-차량이 목록에 없나요? 호환성 표에서 **차량 포팅 키트** 사용법도 확인할 수 있습니다. 이 USB 도구는 지원 추가에 필요한 차량 정보를 안전하게 읽습니다.
+**차량이 목록에 없나요?** 미검증 Gen5W 차량이나 펌웨어에서도 Precondition을 사용할 수 있습니다. 처음 실행할 때(그리고 펌웨어가 변경되었을 때) 작동하지 않을 수 있으며 극단적인 경우 차량이 손상될 수 있다는 경고가 표시되며, 버튼을 3초간 길게 눌러 동의해야 진행됩니다. 동의하기 전에는 차량에 어떠한 요청도 보내지 않습니다. 호환성 표에서 검증 프로필, TUNE 단축키, 차량별 기능 추가에 쓰이는 **차량 포팅 키트** 사용법도 확인할 수 있습니다.
 
 **EV6 사용자:** [EV6 설치 및 일상 사용 안내](EV6-QUICK-START.md)부터 확인하세요.
 
@@ -110,7 +110,7 @@ NEMESIS Manager에서도 열 수 있습니다. Manager 홈 화면에서 자체 �
 ## 사용 방법
 
 1. TUNE을 길게 눌러 Launchpad를 열고 프리컨디셔닝으로 이동합니다.
-2. **Start**를 누릅니다. 차량의 응답을 기다리는 동안 **Request sent**가 표시됩니다. 배터리가 이미 따뜻하면 먼저 확인을 요청하고 **Start anyway**를 선택할 수 있습니다.
+2. **Start**를 누릅니다. 차량의 응답을 기다리는 동안 **Request sent**가 표시됩니다. 배터리가 이미 따뜻하면 먼저 확인을 요청하고 **Start anyway**를 선택할 수 있습니다. **Start**가 비활성화되어 있더라도 버튼을 3초간 길게 누르면 강제로 요청을 보낼 수 있습니다.
 3. 차량이 확인하면 **Active**가 표시됩니다. 이것이 배터리 컨디셔닝이 실제로 작동 중임을 알려 주는 유일한 표시입니다. 배터리가 충분히 따뜻하거나 충전량이 너무 낮은 경우처럼 차량이 요청을 거절할 수도 있습니다.
 
 EV6에서는 5분, 아이오닉 5에서는 2분 동안 차량이 확인하지 않으면 Launchpad가 요청을 취소합니다. 이미 **Active**인 세션은 이 제한으로 중단하지 않습니다.
@@ -164,7 +164,7 @@ Launchpad와 TUNE 바로가기가 제거됩니다. HMG-API ★ 모듈은 별도�
 | 결과 창에 실패 표시 | NEMESIS Manager → **Logs** → **Copy to USB**를 열어 USB에 `NEMESIS-logs` 폴더를 만드세요. 수동 설치 USB를 사용했다면 `launchpad-install.log`도 함께 보내 주세요. |
 | NEMESIS Manager 홈 화면에 Precondition이 없음 | 해당 화면은 NEMESIS 1.16 이상이 필요합니다. Manager를 닫았다가 다시 여세요. 여전히 없다면 **Packages** 목록에 Precondition이 있는지 확인하고 설치 USB를 다시 실행하세요. |
 | TUNE을 길게 눌러도 Launchpad가 열리지 않음 | 한 번 더 재부팅하세요. NEMESIS Manager → **Services**에서 `paytondev.launchpad/knobd`가 실행 중이어야 합니다. 다른 헤드유닛은 다른 TUNE 프로필이 필요할 수 있으므로 문의해 주세요. |
-| 프리컨디셔닝에 **Unavailable** 표시 | 차량 또는 소프트웨어 버전이 아직 지원되지 않아 Launchpad가 차량에 요청을 보내지 않습니다. [호환성 표](COMPATIBILITY.md#compatibility-chart)를 확인하고, 차량이 없다면 [차량 포팅 키트](COMPATIBILITY.md#car-not-listed-run-the-vehicle-porting-kit)를 실행하세요. |
+| 프리컨디셔닝에 **Unavailable** 표시 | **Settings → Vehicle**에서 어떤 조건(주행 준비, EV 설정의 배터리 컨디셔닝 등)이 충족되지 않았는지 확인하세요. 비활성화된 **Start** 버튼을 3초간 길게 누르면 강제로 요청을 보낼 수 있습니다. 차량이 [호환성 표](COMPATIBILITY.md#compatibility-chart)에 없거나 차량별 수정이 필요하면 [차량 포팅 키트](COMPATIBILITY.md#car-not-listed-or-needs-a-vehicle-specific-fix-run-the-vehicle-porting-kit)를 실행하세요. |
 | **Request sent** 상태로 유지됨 | 차량이 아직 확인하지 않은 상태입니다. **Stop**을 누르거나 기다리세요. Launchpad가 EV6에서는 5분, 아이오닉 5에서는 2분 후 요청을 취소합니다. 차량이 Off를 보고하면 **Start**가 다시 표시됩니다. |
 
 ## 차량에서 변경되는 사항

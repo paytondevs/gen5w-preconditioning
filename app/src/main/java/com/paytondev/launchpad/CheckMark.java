@@ -22,7 +22,9 @@ final class CheckMark extends View {
     void setState(int value) { if (value != state) { state = value; invalidate(); } }
     void setPalette(Palette value) { if (value != palette) { palette = value; invalidate(); } }
     static int color(Palette palette, int state) {
-        return state == PreconditioningSnapshot.PASS ? palette.ok : state == PreconditioningSnapshot.FAIL ? palette.danger : palette.faint;
+        return state == PreconditioningSnapshot.PASS ? palette.ok
+            : state == PreconditioningSnapshot.FAIL ? palette.danger
+            : state == PreconditioningSnapshot.UNVERIFIED ? palette.warm : palette.faint;
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -38,7 +40,7 @@ final class CheckMark extends View {
             path.moveTo(cx + r * 0.34f, cy - r * 0.34f); path.lineTo(cx - r * 0.34f, cy + r * 0.34f);
         } else {
             paint.setTextAlign(Paint.Align.CENTER); paint.setTextSize(r * 1.3f); paint.setFakeBoldText(true);
-            canvas.drawText("?", cx, cy + r * 0.45f, paint); return;
+            canvas.drawText(state == PreconditioningSnapshot.UNVERIFIED ? "!" : "?", cx, cy + r * 0.45f, paint); return;
         }
         paint.setStyle(Paint.Style.STROKE); canvas.drawPath(path, paint);
     }

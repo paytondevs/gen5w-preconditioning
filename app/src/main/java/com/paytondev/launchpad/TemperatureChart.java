@@ -12,14 +12,18 @@ import java.util.List;
 /** Session trace of received readings; breaks where polling stopped, never interpolates. */
 final class TemperatureChart extends View {
     static final long MIN_SPAN_MS = 5 * 60 * 1000L;
+    static final long MAX_PROJECTION_MS = 90 * 60 * 1000L;
+    private static final int PROJECTION_STEPS = 24;
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint dashed = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint dashed = new Paint(Paint.ANTI_ALIAS_FLAG), projectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final float dp;
     private TemperatureHistory.Trace trace = TemperatureHistory.Trace.EMPTY;
     private long now;
     private int thresholdC = BatteryTemperature.EXPECTED_HEATING_THRESHOLD_C;
     private boolean heating;
+    private BatteryHeatingModel.Projection projection;
     private BatteryDisplayUnit displayUnit = BatteryDisplayUnit.FAHRENHEIT;
     private Palette palette = Palette.DARK;
     private LanguagePack languagePack;
@@ -35,6 +39,9 @@ final class TemperatureChart extends View {
         line.setStyle(Paint.Style.STROKE); line.setStrokeCap(Paint.Cap.ROUND); line.setStrokeJoin(Paint.Join.ROUND);
         dashed.setStyle(Paint.Style.STROKE); dashed.setStrokeWidth(1.5f * dp);
         dashed.setPathEffect(new DashPathEffect(new float[]{4 * dp, 5 * dp}, 0));
+        projectionPaint.setStyle(Paint.Style.STROKE); projectionPaint.setStrokeWidth(2.5f * dp);
+        projectionPaint.setStrokeCap(Paint.Cap.ROUND); projectionPaint.setStrokeJoin(Paint.Join.ROUND);
+        projectionPaint.setPathEffect(new DashPathEffect(new float[]{6 * dp, 5 * dp}, 0));
         label.setTextSize(13 * dp); label.setTypeface(Fonts.get(context, Fonts.Weight.REGULAR));
         setContentDescription("Battery temperature this session");
     }
@@ -45,13 +52,23 @@ final class TemperatureChart extends View {
     }
     /** {@code heating} draws the lowest-pack line amber instead of cold blue. */
     void setTrace(TemperatureHistory.Trace trace, long now, int thresholdC, boolean heating) {
-        this.trace = trace; this.now = now; this.thresholdC = thresholdC; this.heating = heating; invalidate();
+        setTrace(trace, now, thresholdC, heating, null);
+    }
+    void setTrace(TemperatureHistory.Trace trace, long now, int thresholdC, boolean heating,
+                  BatteryHeatingModel.Projection projection) {
+        this.trace = trace; this.now = now; this.thresholdC = thresholdC;
+        this.heating = heating; this.projection = projection; invalidate();
     }
 
     /** Visible time span: at least five minutes, at most the history window. */
     static long start(List<TemperatureHistory.Sample> samples, long now) {
         long span = samples.isEmpty() ? MIN_SPAN_MS : now - samples.get(0).at;
         return now - Math.max(MIN_SPAN_MS, Math.min(TemperatureHistory.WINDOW_MS, span));
+    }
+    /** Right edge of the chart timeline: extends past now when a live warm-up projection is active. */
+    static long end(long now, boolean heating, BatteryHeatingModel.Projection projection) {
+        if (!heating || projection == null || projection.atTarget || projection.etaMs <= 0L) return now;
+        return now + Math.min(projection.etaMs, MAX_PROJECTION_MS);
     }
     /** °C bounds that always include the threshold, padded, spanning at least 10°C. */
     static float[] range(List<TemperatureHistory.Sample> samples, int thresholdC) {
@@ -81,6 +98,8 @@ final class TemperatureChart extends View {
         float left = 44 * dp, top = 8 * dp, width = getWidth() - left, height = getHeight() - top - 26 * dp;
         float[] range = range(samples, thresholdC);
         long start = start(samples, now);
+        long end = end(now, heating, projection);
+        boolean projecting = end > now && projection != null;
         label.setTextAlign(Paint.Align.RIGHT);
         line.setStrokeWidth(dp); line.setColor(palette.line);
         for (float c : range) {
@@ -93,26 +112,80 @@ final class TemperatureChart extends View {
         canvas.drawPath(path, dashed);
         label.setTextAlign(Paint.Align.RIGHT);
         canvas.drawText(tr("chart.warm", "Warm at ") + displayUnit.format(thresholdC), left + width, threshold - 6 * dp, label);
+
         // The session marker's label sits in the time axis row, replacing an end label it would hit.
-        float axis = top + height + 20 * dp, sx = -1;
+        float axis = top + height + 20 * dp, sx = -1, nx = -1;
         if (trace.sessionStart >= 0 && trace.sessionStart >= start) {
-            sx = x(trace.sessionStart, start, now, left, width);
+            sx = x(trace.sessionStart, start, end, left, width);
             line.setColor(palette.muted); line.setStrokeWidth(1.5f * dp);
             canvas.drawLine(sx, top, sx, top + height + 6 * dp, line);
             label.setTextAlign(Paint.Align.CENTER); label.setColor(palette.ink);
             canvas.drawText(tr("chart.start", "Start"), Math.max(left + 18 * dp, Math.min(left + width - 18 * dp, sx)), axis, label);
             label.setColor(palette.muted);
         }
-        trace(canvas, samples, true, range, start, left, top, width, height);
-        trace(canvas, samples, false, range, start, left, top, width, height);
+        if (projecting) {
+            nx = x(now, start, end, left, width);
+            line.setColor(palette.line); line.setStrokeWidth(1.25f * dp);
+            canvas.drawLine(nx, top, nx, top + height + 6 * dp, line);
+        }
+        trace(canvas, samples, true, range, start, end, left, top, width, height);
+        trace(canvas, samples, false, range, start, end, left, top, width, height);
+        if (projecting) {
+            drawProjection(canvas, samples.get(samples.size() - 1), projection, range, start, end, left, top, width, height);
+        }
         label.setTextAlign(Paint.Align.LEFT);
-        if (sx < 0 || sx > left + 90 * dp)
+        if ((sx < 0 || sx > left + 90 * dp) && (nx < 0 || nx > left + 75 * dp))
             canvas.drawText("−" + Math.round((now - start) / 60000f) + tr("chart.minutes", " min"), left, axis, label);
-        label.setTextAlign(Paint.Align.RIGHT);
-        if (sx < 0 || sx < left + width - 70 * dp) canvas.drawText(tr("chart.now", "Now"), left + width, axis, label);
+        if (projecting) {
+            if (sx < 0 || Math.abs(nx - sx) > 54 * dp) {
+                label.setTextAlign(Paint.Align.CENTER);
+                canvas.drawText(tr("chart.now", "Now"), Math.max(left + 18 * dp, Math.min(left + width - 48 * dp, nx)), axis, label);
+            }
+            long shownMin = Math.max(1L, Math.round((end - now) / 60000.0));
+            label.setTextAlign(Paint.Align.RIGHT);
+            label.setColor(palette.warm);
+            canvas.drawText("+" + shownMin + tr("chart.minutes", " min"), left + width, axis, label);
+            label.setColor(palette.muted);
+        } else {
+            label.setTextAlign(Paint.Align.RIGHT);
+            if (sx < 0 || sx < left + width - 70 * dp) canvas.drawText(tr("chart.now", "Now"), left + width, axis, label);
+        }
+    }
+    private void drawProjection(Canvas canvas, TemperatureHistory.Sample latest, BatteryHeatingModel.Projection proj,
+                                float[] range, long start, long end, float left, float top, float width, float height) {
+        projectionPaint.setColor(palette.warm);
+        projectionPaint.setAlpha(210);
+        path.reset();
+        float startX = x(latest.at, start, end, left, width);
+        float startY = y(latest.minimumC, range[0], range[1], top, height);
+        path.moveTo(startX, startY);
+        float nowX = x(now, start, end, left, width);
+        float nowY = y((float) proj.startTempC, range[0], range[1], top, height);
+        if (now > latest.at) path.lineTo(nowX, nowY);
+        double horizonMin = (end - now) / 60000.0;
+        double lastX = nowX, lastY = nowY;
+        for (int i = 1; i <= PROJECTION_STEPS; i++) {
+            double aheadMin = horizonMin * i / PROJECTION_STEPS;
+            double tempC = Math.min(thresholdC, BatteryHeatingModel.projectC(
+                proj.startTempC, proj.outsideC, proj.r0, proj.loopWarmth, aheadMin));
+            long at = now + Math.round(aheadMin * 60000.0);
+            float px = x(at, start, end, left, width);
+            float py = y((float) tempC, range[0], range[1], top, height);
+            path.lineTo(px, py);
+            lastX = px; lastY = py;
+        }
+        canvas.drawPath(path, projectionPaint);
+        projectionPaint.setAlpha(255);
+        // Hollow target ring where the projection meets the warm threshold.
+        if (now + proj.etaMs <= end + 30_000L) {
+            fill.setColor(palette.surface);
+            canvas.drawCircle((float) lastX, (float) lastY, 5 * dp, fill);
+            line.setColor(palette.warm); line.setStrokeWidth(2.5f * dp);
+            canvas.drawCircle((float) lastX, (float) lastY, 5 * dp, line);
+        }
     }
     private void trace(Canvas canvas, List<TemperatureHistory.Sample> samples, boolean maximum, float[] range,
-                       long start, float left, float top, float width, float height) {
+                       long start, long end, float left, float top, float width, float height) {
         int color = maximum ? palette.faint : heating ? palette.warm : palette.cold;
         line.setColor(color); line.setStrokeWidth((maximum ? 2 : 3) * dp); fill.setColor(color);
         path.reset();
@@ -121,7 +194,7 @@ final class TemperatureChart extends View {
             TemperatureHistory.Sample s = samples.get(i);
             Integer value = maximum ? s.maximumC : Integer.valueOf(s.minimumC);
             if (value == null || s.at < start) { previous = null; continue; }
-            float px = x(s.at, start, now, left, width), py = y(value, range[0], range[1], top, height);
+            float px = x(s.at, start, end, left, width), py = y(value, range[0], range[1], top, height);
             boolean joined = previous != null && s.at - previous.at <= TemperatureHistory.GAP_MS;
             if (joined) path.lineTo(px, py); else path.moveTo(px, py);
             TemperatureHistory.Sample next = i + 1 < samples.size() ? samples.get(i + 1) : null;

@@ -10,9 +10,9 @@ this app was originally designed to be essentially a replacement for the stock h
 
 ## will it work on my car?
 
-**check the [compatibility chart](COMPATIBILITY.md#compatibility-chart) first.** it lists every car and head-unit software version Launchpad supports right now. what matters is the head unit's software version, not the model year.
+**check the [compatibility chart](COMPATIBILITY.md#compatibility-chart) first.** it lists every verified car and head-unit software version. what matters is the head unit's software version, not the model year.
 
-your car isn't listed? the chart also explains how to run the **vehicle porting kit**, a USB drive that safely reads your car's details so support can be added.
+**your car isn't listed?** Launchpad can still run on unverified Gen5W vehicles and firmware versions: on first startup (and again if your car's firmware changes), it displays a warning that Precondition may not work and, in extreme cases, may damage your vehicle. hold the button for 3 seconds to proceed — nothing is sent to the car until you do. the chart also explains how to run the **vehicle porting kit**, a read-only USB drive used to add verified profiles, TUNE knob shortcuts, or vehicle-specific fixes.
 
 **EV6 owners:** start with the [EV6 installation and everyday-use guide](EV6-QUICK-START.md).
 
@@ -110,7 +110,7 @@ you only need the USB drive again to update.
 ## using it
 
 1. hold TUNE to open Launchpad and go to preconditioning.
-2. press **Start**. Launchpad shows **Request sent** while it waits for the car to say yes. if the battery is already warm, it asks you first and offers **Start anyway**.
+2. press **Start**. Launchpad shows **Request sent** while it waits for the car to say yes. if the battery is already warm, it asks you first and offers **Start anyway**. if **Start** is disabled (for example when EV settings report off or the car isn't READY), you can hold **Start** for 3 seconds to override and send the request anyway.
 3. when the car confirms, it shows **Active**. that's the only sign the battery is actually being conditioned. the car can still say no, for example if the battery is warm enough or the charge is too low.
 
 if the car hasn't confirmed after five minutes on the EV6 (two on the IONIQ 5), Launchpad cancels the request for you. an **Active** session is never cut short.
@@ -122,11 +122,11 @@ press **Stop** to cancel, even while it's still waiting. closing Launchpad does 
 the round **clock** button next to **Start** lets you pick a time instead. there are two modes:
 
 - **Start by:** conditioning should be running by that time. the car takes about a minute to react, so Launchpad sends the request 70 seconds early: pick 1:30 and it goes out at 1:28:50.
-- **Arrive by:** the battery should be warm when you get there, for example at a fast charger. Launchpad works out when to start from the battery temperature and the car's outside temperature sensor, and keeps adjusting the plan while it waits. the car stops a session after about 30 minutes, so that's the most it plans for. the heating rates it uses are estimates from owner reports, not measurements, so treat the start time as a best guess.
+- **Arrive by:** the battery should be warm when you get there, for example at a fast charger. Launchpad estimates warm-up time with a two-stage E-GMP thermal model (initial coolant loop warm-up lag plus ambient-loss heating curve) using the pack minimum temperature and outside air temperature, and refines its rate from your car's completed sessions. Plans are uncapped so cold-weather drives can start more than 30 minutes ahead. While conditioning is active, the Battery chart also shows a live ETA and dashed warm-up curve to the target temperature.
 
 once it's scheduled, the card shows a countdown to the start, and for **Arrive by** the battery and outside temperatures it's planning with. press **Cancel schedule** to drop it, or the clock button to change it. pressing **Start** yourself also cancels the schedule.
 
-you can close Launchpad; the schedule keeps running in the background and survives a head unit restart. a few things to know:
+you can close Launchpad; the schedule keeps running in the background and survives a head unit restart. **Background temperature log** (in **Settings → Battery**, on by default) also keeps sampling pack temperatures passively while Launchpad is closed so the 30-minute chart is already populated when you open it. a few things to know:
 
 - the car has to be on and READY when the request goes out, same as pressing Start. if it isn't, Launchpad keeps trying until 5 minutes after the time you picked, then gives up and logs it as **missed**. it never sends late.
 - if the battery is already warm at that point, nothing is sent and the log says so.
@@ -164,7 +164,7 @@ this removes Launchpad and its TUNE shortcut. The optional HMG-API module is man
 | the dialog says it failed | open NEMESIS Manager → **Logs** → **Copy to USB**, which writes a `NEMESIS-logs` folder to the drive. message me with it, plus `launchpad-install.log` if you used the manual drive. |
 | Precondition isn't on NEMESIS Manager's home screen | that screen needs NEMESIS 1.16 or newer. close Manager and open it again. if it's still missing, check that **Packages** lists Precondition, and run the install drive again. |
 | holding TUNE doesn't open Launchpad | reboot once more. in NEMESIS Manager → **Services**, `paytondev.launchpad/knobd` should be running. a different headunit may need a different TUNE profile; message me. |
-| preconditioning says **Unavailable** | your car or its software version isn't supported yet, so Launchpad won't send anything to the car. check the [compatibility chart](COMPATIBILITY.md#compatibility-chart). if your car isn't listed, run the [vehicle porting kit](COMPATIBILITY.md#car-not-listed-run-the-vehicle-porting-kit). |
+| preconditioning says **Unavailable** | check **Settings → Vehicle** to see which check failed (for example EV READY or Battery conditioning in EV settings). you can hold a disabled **Start** button for 3 seconds to override it and try sending anyway. if your car isn't in the [compatibility chart](COMPATIBILITY.md#compatibility-chart) or needs a vehicle-specific fix, run the [vehicle porting kit](COMPATIBILITY.md#car-not-listed-or-needs-a-vehicle-specific-fix-run-the-vehicle-porting-kit). |
 | it stays **Request sent** | the car hasn't confirmed yet. press **Stop**, or wait: Launchpad cancels it after five minutes on the EV6 (two on the IONIQ 5). **Start** comes back once the car reports Off. |
 
 ## what this changes on your car

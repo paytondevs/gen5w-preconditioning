@@ -37,6 +37,16 @@ public class PreconditioningScreenTest {
         assertEquals(now - 600_000, TemperatureChart.start(samples(now - 600_000, now - 1000), now));
         assertEquals(now - TemperatureHistory.WINDOW_MS, TemperatureChart.start(samples(now - 4_000_000), now));
     }
+    @Test public void chartEndExtendsForActiveProjectionAndCapsAtNinetyMinutes() {
+        long now = 10_000_000L;
+        BatteryHeatingModel.Projection proj = new BatteryHeatingModel.Projection(20 * 60_000L, 10, 5, 0.72, 0.5, false);
+        assertEquals(now, TemperatureChart.end(now, false, proj));
+        assertEquals(now + 20 * 60_000L, TemperatureChart.end(now, true, proj));
+        BatteryHeatingModel.Projection huge = new BatteryHeatingModel.Projection(150 * 60_000L, -25, -25, 0.72, 0.0, false);
+        assertEquals(now + TemperatureChart.MAX_PROJECTION_MS, TemperatureChart.end(now, true, huge));
+        BatteryHeatingModel.Projection warm = new BatteryHeatingModel.Projection(0L, 21, 10, 0.72, 1.0, true);
+        assertEquals(now, TemperatureChart.end(now, true, warm));
+    }
     @Test public void chartMappingIsLinearAndClamped() {
         assertEquals(100f, TemperatureChart.x(0, 0, 1000, 100, 500), 0f);
         assertEquals(350f, TemperatureChart.x(500, 0, 1000, 100, 500), 0f);
@@ -101,6 +111,9 @@ public class PreconditioningScreenTest {
         assertEquals(PreconditioningSnapshot.UNKNOWN, controller.snapshot(2000).supported);
         car.readFails = false; car.unavailable = "Unsupported head-unit firmware"; controller.refresh(3000);
         assertEquals(PreconditioningSnapshot.FAIL, controller.snapshot(3000).supported);
+        car.unavailable = ""; car.verified = false; controller.refresh(4000);
+        assertEquals(PreconditioningSnapshot.UNVERIFIED, controller.snapshot(4000).supported);
+        assertEquals("Unverified", controller.snapshot(4000).supportedValue());
     }
     private static PreconditioningSnapshot snapshot(int ready, int enabled, int indicator) {
         return new PreconditioningSnapshot(PreconditioningSnapshot.State.IDLE, false, false, false, indicator, -1, 0, "",

@@ -14,15 +14,11 @@ It has no new signed release or public version bump. The
 | Cancellation of an unconfirmed request | After five minutes | After five minutes (shared EV6 deadline) | After five minutes (shared EV6 deadline) | After two minutes (shared Ioniq 5 deadline; not yet exercised on this car) | After two minutes (shared Ioniq 5 deadline) | After two minutes (shared Ioniq 5 deadline) | After two minutes (activation normally follows in about 60–70 seconds) | After two minutes (shared Ioniq 5 deadline) | After two minutes (shared Ioniq 5 deadline) | After two minutes (shared Ioniq 5 deadline) | After two minutes (shared Ioniq 5 deadline) | After two minutes (shared Ioniq 5 deadline) |
 | Existing Start/maintain/Stop command arguments and TUNE mapping | Preserved | Preserved | Preserved | Preserved | Command arguments preserved; no TUNE mapping (neither porting kit report confirmed a TUNE hold); Start stays unavailable on the port request #44 car, which reads conditioning Off in EV settings (raw 0) | Preserved (key 17 on `daudio_wp_daudioplus_neev_us`); Start stays unavailable on the reporting car, which reports conditioning not enabled (raw 0) | Preserved | Preserved | Preserved | Preserved | Command arguments preserved; no TUNE mapping (the porting kit report recorded no TUNE press) | Preserved |
 
-The caller still requires the correct firmware, READY, enabled conditioning,
-and an Off indicator. The BMS remains responsible for actual activation. No OBD
-adapter, phone bridge, raw CAN write, heater override, or navigation route is
-added.
+The normal Start path requires READY, enabled conditioning, and an Off indicator (holding a disabled Start button for 3 seconds overrides these checks for a manual request). Unverified vehicles/firmware may also use preconditioning and native cluster battery temperature reads after the user holds through the first-startup warning (defaulting to the 21°C / 70°F warm advisory and two-minute pending timeout). The BMS remains responsible for actual activation. No OBD adapter, phone bridge, raw CAN write, heater override, or navigation route is added.
 
 ## Native read contract and bounds
 
-Every supported profile reaches `ClusterBatteryTemperatureReader`, but only
-after its firmware hashes have been validated; there is no per-car switch.
+Verified profiles reach `ClusterBatteryTemperatureReader` immediately; unverified vehicles reach it after accepting the first-startup warning for their current firmware.
 The reader returns no reading unless the service's descriptor matches. Its
 contract is service `com.hkmc.micom.cluster`, descriptor
 `com.hkmc.cluster.IClusterService`, registration 37, request 109 without
@@ -129,28 +125,30 @@ ownership journal, the pending-request timeout and Stop all apply unchanged.
 
 - **Start by** sends Start 70 seconds before the chosen time (activation
   normally follows in about 60–70 seconds).
-- **Arrive by** plans backwards from the arrival time:
-  `ceil((threshold − pack minimum) / rate) + 2` minutes of heating, capped at the
-  car's 30-minute session, plus the 70-second lead. It is re-planned from every
-  temperature reading; within 5 minutes of the send time the plan may only move
-  earlier. An unknown pack temperature plans the full 30 minutes.
+- **Arrive by** plans backwards from the arrival time using `BatteryHeatingModel`,
+  a two-stage lumped thermal RC model with no 30-minute cap (plus the 70-second
+  lead):
+  1. **Coolant loop thermal dead-time:** `clamp(4.0 - 0.08 * T0, 3.0, 5.6)` min
+     from a cold loop (scaled down when the loop is already warm or an optional
+     heater temperature is supplied).
+  2. **Exponential ambient-loss curve:** `dT/dt = r0 - k * (T - T_out)` with
+     default `r0 = 0.72 °C/min` and `k = 0.009 /min`, giving exact time
+     `lag + (1 / k) * ln((T_inf - T0) / (T_inf - T_target))` where
+     `T_inf = T_out + r0 / k`.
+  It is re-planned from every temperature reading using half-degree outside air
+  (`DATC_OUT_TEMP_SNSR`, `raw / 2 - 40 °C`) and a per-vehicle learned `r0`
+  (EMA-updated after completed heating sessions climbing ≥ 3 °C past the initial
+  lag). Within 5 minutes of the send time the plan may only move earlier. An
+  unknown pack temperature plans a 30-minute fallback until the first sample.
 
-The heating rate is an **assumption**, not a calibration. No measured rate exists
-for these cars; the table is a conservative reading of owner reports (EV6 minimum
-14 → 18 °C in 15 minutes; "about 20–30 minutes to 20 °C"; a 4–7 kW heater) and
-slows in the cold:
+While conditioning is active, the Battery screen and `TemperatureChart` display a
+live ETA (blending the model with observed post-lag slope) and a dashed warm-up
+projection curve to the warm threshold.
 
-| Outside air | Assumed rate |
-| --- | --- |
-| ≥ 10 °C | 0.50 °C/min |
-| 0 °C (and unknown) | 0.40 °C/min |
-| −10 °C | 0.30 °C/min |
-| ≤ −20 °C | 0.25 °C/min |
-
-Values in between are interpolated. The outside temperature is index 4 of the
-same cluster array (`DATC_OUT_TEMP_SNSR`), read in the same single round trip.
-It is decoded as raw / 2 − 40 °C, the usual DATC scaling, which is **unverified**
-against the car's own display; the scheduler shows it so owners can compare.
+With **Background temperature log** enabled (default on), `PreconditioningService`
+remains running passively in the background even when unbound and no schedule is
+armed, polling `BATTERY_INFO_RX` every 15 seconds (10 seconds while bound,
+scheduled, or heating) and persisting a 30-minute `TemperatureHistory` snapshot.
 
 At the send time:
 

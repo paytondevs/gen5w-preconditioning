@@ -6,56 +6,53 @@ import static org.junit.Assert.*;
 public class ArriveByPlannerTest {
     static final long NOW = 1793613600000L;
     static final long MIN = 60_000L;
-    static final long T = NOW + 60 * MIN;
+    static final long T = NOW + 120 * MIN;
 
-    @Test public void rateSlowsInTheColdAndInterpolates() {
-        assertEquals(0.25, ArriveByPlanner.rateCPerMin(-30), 1e-9);
-        assertEquals(0.25, ArriveByPlanner.rateCPerMin(-20), 1e-9);
-        assertEquals(0.275, ArriveByPlanner.rateCPerMin(-15), 1e-9);
-        assertEquals(0.30, ArriveByPlanner.rateCPerMin(-10), 1e-9);
-        assertEquals(0.35, ArriveByPlanner.rateCPerMin(-5), 1e-9);
-        assertEquals(0.40, ArriveByPlanner.rateCPerMin(0), 1e-9);
-        assertEquals(0.45, ArriveByPlanner.rateCPerMin(5), 1e-9);
-        assertEquals(0.50, ArriveByPlanner.rateCPerMin(10), 1e-9);
-        assertEquals(0.50, ArriveByPlanner.rateCPerMin(30), 1e-9);
-        assertEquals(0.40, ArriveByPlanner.rateCPerMin(null), 1e-9);   // unknown plans as 0 °C
+    @Test public void thermalModelAccountsForPackAndAmbientAndIsUncapped() {
+        int mild = ArriveByPlanner.heatMinutes(10, 10, 21);
+        assertTrue("10->21 at 10°C out should be ~20 min, got " + mild, mild >= 19 && mild <= 21);
+        int freezing = ArriveByPlanner.heatMinutes(0, 0, 21);
+        assertTrue("0->21 at 0°C out should be uncapped (>30 min), got " + freezing, freezing >= 36 && freezing <= 40);
+        int deepCold = ArriveByPlanner.heatMinutes(-10, -10, 21);
+        assertTrue("-10->21 at -10°C out should be ~60 min, got " + deepCold, deepCold >= 56 && deepCold <= 64);
+        int garageCold = ArriveByPlanner.heatMinutes(12, -10, 21);
+        int garageWarm = ArriveByPlanner.heatMinutes(12, 12, 21);
+        assertTrue("Colder outside air lengthens warm-up from the same pack temp", garageCold > garageWarm);
+        assertEquals(ArriveByPlanner.UNKNOWN_PACK_MINUTES, ArriveByPlanner.heatMinutes(null, 0, 21));
+        assertEquals(0, ArriveByPlanner.heatMinutes(21, 0, 21));
     }
-    @Test public void heatMinutesIncludeTheMargin() {
-        assertEquals(14, ArriveByPlanner.uncappedHeatMinutes(15, 10, 21));  // 6 / 0.5 = 12, + 2
-        assertEquals(7, ArriveByPlanner.uncappedHeatMinutes(18, 0, 20));    // 2 / 0.4 = 5 exactly, + 2
-        assertEquals(12, ArriveByPlanner.uncappedHeatMinutes(17, 3, 21));   // 4 / 0.43 = 9.3 → 10, + 2
-        assertEquals(32, ArriveByPlanner.uncappedHeatMinutes(9, 0, 21));    // 12 / 0.4 = 30, + 2
-        assertEquals(30, ArriveByPlanner.uncappedHeatMinutes(null, 0, 21)); // unknown pack: the full session
-        assertEquals(0, ArriveByPlanner.uncappedHeatMinutes(21, 0, 21));
+
+    @Test public void plansBackFromArrivalWithActivationLeadAndNoThirtyMinuteCap() {
+        ArriveByPlanner.Plan plan = ArriveByPlanner.plan(T, 0, 0, 21, NOW);
+        int expected = ArriveByPlanner.heatMinutes(0, 0, 21);
+        assertTrue(expected > 30);
+        assertEquals(T - expected * MIN - 70_000L, plan.sendAt);
+        assertEquals(expected, plan.heatMinutes);
+        assertFalse(plan.alreadyWarm || plan.lateStart);
+        assertEquals("About " + expected + " min to warm the battery from 32°F to 70°F.", plan.reason);
     }
-    @Test public void plansBackFromArrivalWithTheActivationLead() {
-        ArriveByPlanner.Plan plan = ArriveByPlanner.plan(T, 15, 10, 21, NOW);
-        assertEquals(T - 14 * MIN - 70_000L, plan.sendAt);
-        assertEquals(14, plan.heatMinutes);
-        assertFalse(plan.alreadyWarm || plan.capped || plan.lateStart);
-        assertEquals("About 14 min to warm the battery from 59°F to 70°F.", plan.reason);
+
+    @Test public void learnedRateScalesEstimatedMinutes() {
+        int defaultMin = ArriveByPlanner.heatMinutes(5, 0, 21, BatteryHeatingModel.DEFAULT_R0_C_PER_MIN);
+        int fasterMin = ArriveByPlanner.heatMinutes(5, 0, 21, 0.90);
+        int slowerMin = ArriveByPlanner.heatMinutes(5, 0, 21, 0.55);
+        assertTrue(fasterMin < defaultMin);
+        assertTrue(slowerMin > defaultMin);
     }
-    @Test public void capsAtTheCarsThirtyMinuteSession() {
-        ArriveByPlanner.Plan plan = ArriveByPlanner.plan(T, 9, 0, 21, NOW);
-        assertEquals(T - 30 * MIN - 70_000L, plan.sendAt);
-        assertTrue(plan.capped);
-        assertTrue(plan.reason, plan.reason.endsWith("It may not be fully warm in time."));
-        plan = ArriveByPlanner.plan(T, -15, -20, 21, NOW);
-        assertEquals(30, plan.heatMinutes);
-        assertTrue(plan.capped);
-    }
-    @Test public void unknownPackPlansTheFullSession() {
+
+    @Test public void unknownPackPlansTheFallbackWindow() {
         ArriveByPlanner.Plan plan = ArriveByPlanner.plan(T, null, null, 21, NOW);
-        assertEquals(T - 30 * MIN - 70_000L, plan.sendAt);
-        assertFalse(plan.capped);
+        assertEquals(T - ArriveByPlanner.UNKNOWN_PACK_MINUTES * MIN - 70_000L, plan.sendAt);
         assertTrue(plan.reason, plan.reason.startsWith("Battery temperature unknown"));
     }
+
     @Test public void tooLateSendsNow() {
         ArriveByPlanner.Plan plan = ArriveByPlanner.plan(NOW + 5 * MIN, 15, 10, 21, NOW);
         assertEquals(NOW, plan.sendAt);
         assertTrue(plan.lateStart);
         assertTrue(plan.reason, plan.reason.contains("starts right away"));
     }
+
     @Test public void warmPackSendsNothing() {
         ArriveByPlanner.Plan plan = ArriveByPlanner.plan(T, 21, 0, 21, NOW);
         assertTrue(plan.alreadyWarm);

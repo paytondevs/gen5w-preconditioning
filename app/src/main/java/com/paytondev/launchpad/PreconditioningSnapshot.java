@@ -7,7 +7,7 @@ final class PreconditioningSnapshot {
     enum State { CHECKING, UNAVAILABLE, IDLE, WARM, WAITING, ACTIVE, STOPPING, ENDED, TIMED_OUT, UNKNOWN, ERROR }
     final State state;
     final boolean requested, canStart, canStop;
-    static final int PASS = 1, FAIL = 0, UNKNOWN = -1;
+    static final int PASS = 1, FAIL = 0, UNKNOWN = -1, UNVERIFIED = 2;
     final int indicator, failureRaw;
     /** Raw vehicle values, or -1 before a successful read. {@code supported} is a check result. */
     final int ready, enabled, supported;
@@ -67,7 +67,8 @@ final class PreconditioningSnapshot {
     }
     String indicatorValue() { return indicator == 1 ? "Active" : indicator == 0 ? "Off" : unknown(indicator); }
     String supportedValue() {
-        return supported == PASS ? "Supported" : supported == FAIL ? "Not supported" : state == State.CHECKING ? "Checking" : "Unknown";
+        return supported == PASS ? "Supported" : supported == UNVERIFIED ? "Unverified"
+            : supported == FAIL ? "Not supported" : state == State.CHECKING ? "Checking" : "Unknown";
     }
     private static String unknown(int raw) { return raw < 0 ? "Unknown" : "Unknown (raw " + raw + ")"; }
 }

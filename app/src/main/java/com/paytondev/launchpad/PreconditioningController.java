@@ -8,7 +8,7 @@ final class PreconditioningController {
     private final VehiclePort vehicle;
     private final Journal journal;
     private VehiclePort.Reading reading;
-    private boolean requested, activeSeen, stopping, released, commandFailed, activationTimedOut;
+    private boolean requested, forced, activeSeen, stopping, released, commandFailed, activationTimedOut;
     private long startedAt, endedAt, nextMaintenance;
     private long warmUntil;
     private int warmTemperatureC;
@@ -35,6 +35,8 @@ final class PreconditioningController {
         catch (Exception e) {
             reading = null;
             if (cancelExpiredRequest(now)) return;
+            if (requested && forced && !stopping && !commandFailed) maintainIfDue(now);
+            if (commandFailed) { state = PreconditioningSnapshot.State.ERROR; detail = commandError; return; }
             state = PreconditioningSnapshot.State.UNKNOWN;
             detail = "Vehicle status unavailable. " + message(e);
             return;
@@ -45,6 +47,8 @@ final class PreconditioningController {
         if (requested && !stopping && reading.indicator == 1) activeSeen = true;
         if (cancelExpiredRequest(now)) return;
         if (reading.indicator != 0 && reading.indicator != 1) {
+            if (requested && forced && !stopping && !commandFailed) maintainIfDue(now);
+            if (commandFailed) { state = PreconditioningSnapshot.State.ERROR; detail = commandError; return; }
             state = PreconditioningSnapshot.State.UNKNOWN;
             detail = "The car has not supplied a recognized conditioning indicator.";
             return;
@@ -53,7 +57,7 @@ final class PreconditioningController {
             if (released && reading.indicator == 0) {
                 try { journal.requested(false); }
                 catch (RuntimeException e) { fail("Cancel sent, but session completion could not be recorded. ", e); return; }
-                requested = false; stopping = false;
+                requested = false; forced = false; stopping = false;
                 endedAt = now;
                 state = activationTimedOut ? PreconditioningSnapshot.State.TIMED_OUT : PreconditioningSnapshot.State.ENDED;
                 detail = activationTimedOut
@@ -66,14 +70,14 @@ final class PreconditioningController {
             return;
         }
         if (requested) {
-            if (reading.ready == 0 || reading.enabled == 1 || (activeSeen && reading.indicator == 0)) {
+            if ((!forced && (reading.ready == 0 || reading.enabled == 1)) || (activeSeen && reading.indicator == 0)) {
                 stop(now);
                 return;
             }
             if (commandFailed) {
                 state = PreconditioningSnapshot.State.ERROR; detail = commandError; return;
             }
-            if (reading.ready != 1 || reading.enabled != 2) {
+            if (!forced && (reading.ready != 1 || reading.enabled != 2)) {
                 state = PreconditioningSnapshot.State.UNKNOWN;
                 detail = "Vehicle operating status is unknown. Stop remains available.";
                 return;
@@ -85,12 +89,7 @@ final class PreconditioningController {
                 state = PreconditioningSnapshot.State.WAITING;
                 detail = waitingDetail();
             }
-            // Refresh the OEM request metadata. Never resend the Start pulse.
-            long interval = vehicle.maintenanceIntervalMs();
-            if (interval > 0 && now >= nextMaintenance) {
-                try { vehicle.maintainManual(); nextMaintenance = now + interval; }
-                catch (Exception e) { fail("Manual request maintenance failed. ", e); }
-            }
+            maintainIfDue(now);
             return;
         }
         if (warmUntil > now && reading.indicator == 0 && reading.ready == 1
@@ -125,6 +124,12 @@ final class PreconditioningController {
         if (state != PreconditioningSnapshot.State.WARM || warmUntil <= now) return false;
         return start(now, null, true);
     }
+    /** Explicit 3-second hold override on a disabled Start button. */
+    boolean forceStart(long now) {
+        if (requested) return false;
+        warmUntil = 0;
+        return beginRequest(now, true);
+    }
     private boolean start(long now, Integer minimumTemperatureC, boolean requestAnyway) {
         if (!snapshot(now).canStart) return false;
         // A queued duplicate Start must never become consent to override a warning.
@@ -138,12 +143,15 @@ final class PreconditioningController {
             // This is a local advisory: do not journal, Start, maintain or cancel.
             return false;
         }
-        requested = true; stopping = false; released = false; activeSeen = false; commandFailed = false; activationTimedOut = false;
+        return beginRequest(now, false);
+    }
+    private boolean beginRequest(long now, boolean override) {
+        requested = true; forced = override; stopping = false; released = false; activeSeen = false; commandFailed = false; activationTimedOut = false;
         startedAt = now; endedAt = 0;
         try {
             journal.requested(true); // Record uncertain ownership before any transmission.
         } catch (RuntimeException e) {
-            requested = false; fail("Start was not sent because session ownership could not be recorded. ", e);
+            requested = false; forced = false; fail("Start was not sent because session ownership could not be recorded. ", e);
             return false;
         }
         try {
@@ -153,6 +161,14 @@ final class PreconditioningController {
             detail = waitingDetail();
             return true;
         } catch (Exception e) { fail("Start could not be confirmed. Stop remains available. ", e); return false; }
+    }
+    private void maintainIfDue(long now) {
+        // Refresh the OEM request metadata. Never resend the Start pulse.
+        long interval = vehicle.maintenanceIntervalMs();
+        if (interval > 0 && now >= nextMaintenance) {
+            try { vehicle.maintainManual(); nextMaintenance = now + interval; }
+            catch (Exception e) { fail("Manual request maintenance failed. ", e); }
+        }
     }
     private String waitingDetail() {
         return "Request sent; conditioning is not active. Vehicle conditions may prevent activation. Cancels after "
@@ -193,8 +209,9 @@ final class PreconditioningController {
                 + "°F). No request sent. Button resets in "
                 + resetSeconds + " seconds. Start anyway sends a manual request; the car decides whether to heat."
             : detail;
-        // A successful read passed the firmware gate; read errors only name firmware when it failed.
+        // Report explicit unavailability as FAIL, unported firmware as UNVERIFIED, and verified reads as PASS.
         int supported = !vehicle.unavailableReason().isEmpty() ? PreconditioningSnapshot.FAIL
+            : !vehicle.isProfileVerified() ? PreconditioningSnapshot.UNVERIFIED
             : reading != null ? PreconditioningSnapshot.PASS
             : state == PreconditioningSnapshot.State.UNKNOWN && detail.contains("firmware") ? PreconditioningSnapshot.FAIL
             : PreconditioningSnapshot.UNKNOWN;
