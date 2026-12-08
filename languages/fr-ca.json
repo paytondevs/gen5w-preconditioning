@@ -223,6 +223,22 @@
     "detail.cancelling": "Aucune activation confirmée dans un délai de %1$s. Annulation en cours; en attente de l'indicateur de désactivation du véhicule.",
     "detail.request_wait": "Demande envoyée; le conditionnement n'est pas actif. Certaines conditions du véhicule peuvent empêcher l'activation. Annulation après %1$s sans activation confirmée.",
     "time.minute": "%1$s minute",
-    "time.minutes": "%1$s minutes"
-  }
+    "time.minutes": "%1$s minutes",
+     "dynamic.text025": "Non vérifié",
+    "record.force_held": "Démarrage maintenu enfoncé.",
+    "warning.unverified_title": "Véhicule non vérifié",
+    "warning.unverified_body": "Ce véhicule ou ce micrologiciel n’a pas été validé avec Precondition. Il pourrait ne pas fonctionner et, dans des cas extrêmes, pourrait endommager votre véhicule. Maintenez le bouton ci-dessous enfoncé pendant 3 secondes pour continuer à vos propres risques.",
+    "warning.hold_proceed": "Maintenez 3 s pour continuer",
+    "ui.hold_countdown": "Maintenir· %1$ss",
+    "ui.hold_override_hint": "Maintenez Démarrer pendant 3 secondes pour forcer l’exécution",
+    "dynamic.text026": "La température de la batterie est inconnue, donc 30 min sont autorisées.",
+    "chart.eta": "~%1$s min jusqu’à %2$s · %3$s",
+    "chart.at_target": "À la cible (%1$s)",
+    "status.eta_detail": "Environ %1$s min jusqu’à %2$s (vers %3$s).",
+    "status.at_target_detail": "La batterie a atteint %1$s.",
+    "notification.monitoring": "Surveillance de la température de la batterie",
+    "notification.monitoring_temp": "Surveillance de la batterie · %1$s",
+    "settings.bg_logging": "Journalisation de la température",
+    "settings.on": "Activé",
+    "settings.off": "Désactivé" }
 }
