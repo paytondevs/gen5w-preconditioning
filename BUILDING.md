@@ -188,8 +188,8 @@ API 19 / 260903 identity it selects `daudio_wp_daudioplus_neev_us`, as on 260507
 On the exact NEEV CA (Ioniq 5) API 19 / 260903 identity it selects
 `daudio_wp_daudioplus_neev_ca`. On the exact EV6 KR API 19 /
 260902 identity it selects `daudio_wp_daudioplus_cvev_kr`, with the same key and
-hold duration. The NEEV KR (Ioniq 5) 260902
-identity has no entry, because its porting kit report recorded no TUNE press,
+hold duration. The NEEV KR (Ioniq 5) 260902 and EV6 CA 260507
+identities have no entry, because their porting kit reports recorded no TUNE press,
 and neither does the NEEV US (Ioniq 5) 240822 identity, because its porting kit
 report didn't confirm a TUNE hold.
 
