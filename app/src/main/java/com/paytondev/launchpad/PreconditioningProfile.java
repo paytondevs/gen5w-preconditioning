@@ -44,6 +44,10 @@ final class PreconditioningProfile {
     // those hashes. Only the device and the market in the software string differ.
     static final String IONIQ5_NEEV_CA_DEVICE = "wp_daudioplus_neev_ca";
     static final String IONIQ5_NEEV_CA_SOFTWARE = "NEEV.CAN.0000.V016.010.260903";
+    // NEEV CA 260206 (CA 2023 Ioniq 5 Preferred Long Range RWD): the porting kit report of
+    // 2026-11-17 found both framework files byte-identical to NEEV23 US 260206, so it reuses
+    // those hashes. Only the device and the market in the software string differ.
+    static final String IONIQ5_NEEV_CA_260206_SOFTWARE = "NEEV.CAN.0000.V015.011.260206";
     static final String EV6_DEVICE = "wp_daudioplus_cvev_us";
     static final String EV6_SOFTWARE = "CVEV.USA.0000.V015.012.260507";
     static final String EV6_FRAMEWORK_SHA256 = "b9e7e02b81e1a8cfcf767c6b8bbb28bcf1d2c411a208fbf6a465e7f0c662774a";
@@ -133,6 +137,9 @@ final class PreconditioningProfile {
                 && IONIQ5_NEEV23_US_SERVICE_SHA256.equals(serviceHash);
         }
         if (IONIQ5_NEEV_CA_DEVICE.equals(device)) {
+            if (IONIQ5_NEEV_CA_260206_SOFTWARE.equals(software)
+                && IONIQ5_NEEV23_US_260206_FRAMEWORK_SHA256.equals(frameworkHash)
+                && IONIQ5_NEEV23_US_260206_SERVICE_SHA256.equals(serviceHash)) return true;
             return IONIQ5_NEEV_CA_SOFTWARE.equals(software)
                 && IONIQ5_NEEV23_US_260903_FRAMEWORK_SHA256.equals(frameworkHash)
                 && IONIQ5_NEEV23_US_260903_SERVICE_SHA256.equals(serviceHash);
