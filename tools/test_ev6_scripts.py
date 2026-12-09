@@ -87,6 +87,13 @@ class Ev6ScriptsTest(unittest.TestCase):
             ("wp_daudioplus_neev_us", "NEEV.USA.0000.V016.010.260903", "20", ioniq5_neev23_us),
             ("wp_daudioplus_neev23_us", "NEEV.USA.0000.V016.010.260903", "19", ioniq5_neev23_us),
             ("wp_daudioplus_cvev_us", "NEEV.USA.0000.V016.010.260903", "19", ioniq5_neev23_us),
+            # NEEV US 251120: porting kit capture on 2026-11-15 showed key 17 on the main device.
+            ("wp_daudioplus_neev_us", "NEEV.USA.0000.V014.011.251120", "19", ioniq5_neev_us),
+            ("wp_daudioplus_neev_us", "NEEV.USA.S5W_M.V014.011.251120", "19", ioniq5_neev23_us),
+            ("wp_daudioplus_neev_us", "NEEV.USA.0000.V014.011.251120", "20", ioniq5_neev23_us),
+            ("wp_daudioplus_neev_us_knob", "NEEV.USA.0000.V014.011.251120", "19", ioniq5_neev23_us),
+            ("wp_daudioplus_neev23_us", "NEEV.USA.0000.V014.011.251120", "19", ioniq5_neev23_us),
+            ("wp_daudioplus_cvev_us", "NEEV.USA.0000.V014.011.251120", "19", ioniq5_neev23_us),
             # NEEV CA 260903: a new device whose framework files match NEEV23 US 260903.
             ("wp_daudioplus_neev_ca", "NEEV.CAN.0000.V016.010.260903", "19", ioniq5_neev_ca),
             ("wp_daudioplus_neev_ca", "NEEV.CAN.S5W_M.V016.010.260903", "19", ioniq5_neev23_us),
