@@ -15,6 +15,7 @@ The cars and head-unit software versions below are **verified ports**: Launchpad
 | Hyundai IONIQ 5 | 2023–2024 | US | NEEV23 (`wp_daudioplus_neev23_us`) | ✅ | ✅ | ✅ supported |
 | Hyundai IONIQ 5 | 2022 | US | NEEV (`wp_daudioplus_neev_us`) | ⚠️ see below | ✅ | ✅ supported |
 | Hyundai IONIQ 5 | 2022, 2024 | CA | NEEV CA (`wp_daudioplus_neev_ca`) | ✅ | ✅ | ✅ supported |
+| Hyundai IONIQ 6 | 2024–2025 | US | CEEV (`wp_daudioplus_ceev_us`) | ✅ | ✅ | ✅ supported |
 
 ### older software versions
 
@@ -78,6 +79,7 @@ The cars and head-unit software versions below are **verified ports**: Launchpad
 </details>
 
 - **NEEV US on 260903: preconditioning ⚠️.** On the car this profile comes from, Launchpad recognizes the head unit and shows the battery temperature, but **Start** stays unavailable: the car reports battery conditioning as not enabled even with Winter Mode on, and its EV settings have no Battery conditioning item. Launchpad sends nothing to the car in that state. Holding TUNE opens Launchpad.
+- **CEEV US on 260903: TUNE shortcut ❌.** Holding TUNE doesn't open Launchpad on this software, because its porting kit reports didn't confirm a TUNE push-in hold. Preconditioning and battery temperature work as listed; open it from NEMESIS Manager instead, where it's on the home screen as **Precondition** (NEMESIS 1.16 or newer) or under **Packages → Precondition → Launch**. A porting kit report taken while pressing and holding the TUNE knob inward would let us add the shortcut.
 - **NEEV KR on 260902: TUNE shortcut ❌.** Holding TUNE doesn't open Launchpad on this head unit, because its porting kit report recorded no TUNE press. Preconditioning and battery temperature work as listed; open it from NEMESIS Manager instead, where it's on the home screen as **Precondition** (NEMESIS 1.16 or newer) or under **Packages → Precondition → Launch**. A porting kit report taken while holding TUNE would let us add the shortcut.
 - **NEEV CA on 260206: TUNE shortcut ❌.** Holding TUNE doesn't open Launchpad on this software, because its porting kit report recorded no TUNE hold. Preconditioning and battery temperature work as listed; open it from NEMESIS Manager instead, where it's on the home screen as **Precondition** (NEMESIS 1.16 or newer) or under **Packages → Precondition → Launch**. A porting kit report taken while holding TUNE would let us add the shortcut.
 - **NEEV US on 240822: preconditioning ⚠️, TUNE shortcut ❌.** On a 2021 IONIQ 5 AWD with this software, Launchpad recognizes the head unit, but **Start** stays unavailable: the car reports battery conditioning as off in its EV settings (raw 0), and the owner found no battery conditioning item in the EV settings, only Winter Mode, which was already on. Launchpad sends no command to the car in that state. Holding TUNE doesn't open Launchpad on this software, because its porting kit reports didn't confirm a TUNE hold; open it from NEMESIS Manager instead, as above. Battery temperature works as listed.
@@ -520,6 +522,60 @@ the original 800 ms hold.
 `removeNavigationClusterListener` 38. Launchpad reads it with the same listener
 callback and array layout as the other profiles. The warm notice uses the 20°C /
 68°F default, and the pending timeout is two minutes, the same as the Ioniq 5.
+
+No report, firmware, raw logs, or disassembly are included.
+
+### CEEV US 260903 (Ioniq 6) profile
+
+Vehicles: **US 2024 Hyundai Ioniq 6 SEL**
+([port request #67](../../issues/67)) and **US 2025 Hyundai Ioniq 6 SE RWD**
+([port request #68](../../issues/68)).
+
+The profile requires Android API 19, the CEEV US device `wp_daudioplus_ceev_us`,
+and `ro.build.product=CEEV.USA.0000.V016.010.260903` (build `KVT49L`; the
+settings screen shows `ro.build.product2` / `ro.build.product3`,
+`CEEV.USA.S5W_M.V016.010.260903`), plus both fingerprints from read-only porting
+kit reports (kit 2.0.0) collected on 2026-11-18 and 2026-11-19:
+
+| File | SHA-256 |
+| --- | --- |
+| `/system/framework/automotive.odex` | `c2d3ae2375ed96f951f4eb4f29f15424d58779c18148a6ab08e491703ea96f2e` |
+| `/system/framework/automotive-service.odex` | `c06c9dc292371a7614ff037755b8e62d9fe4afa05141f1f6688f9c37bc722664` |
+
+The two reports came from two cars of different model years and trims, and gave
+the same identity, the same two fingerprints and the same transaction tables.
+These framework files differ from the CEEV US 260507 ones and from every other
+profile's. The CEEV US 260507 check (its own software and hashes) is unchanged;
+this profile is a separate exact match on the same device, and neither hash pair
+can be mixed with the other. The reports show `com.hkmc.micom.hev` /
+`com.hkmc.hev.IHEVService` and `com.hkmc.micom.bcm` /
+`com.hkmc.bcm.IBCMService` present, and every transaction Launchpad uses keeps
+its code: HEV 3 `getHEVStatus`, 62 `setBattCondEvStation`, 65
+`setBattCondRouteDis`, 66 `setBattCondRemainTime`, and BCM 109
+`getBattCondIndSta`. No command or enum remapping was made. Status reads use the
+same `getHEVStatus` ID arguments as the other profiles (94 enabled, 44 ready,
+115 failure).
+
+**TUNE:** no TUNE shortcut on this software, because neither porting kit report
+confirmed a TUNE push-in hold. On the main `daudio_wp_daudioplus_ceev_us` input
+device, key 23 is the TUNE rocker toggle and key 17 is the TUNE push-in press
+(as on CEEV US 260507). The first report (#67) recorded eight holds of key 23
+and no key 17 events; the second report (#68) recorded one 4.6-second hold of
+key 23 and a single 508 ms tap of key 17 (below the 800 ms hold threshold).
+`knob.conf` therefore has no entry for `CEEV.USA.0000.V016.010.260903` (its CEEV
+US entry matches only `CEEV.USA.0000.V015.012.260507`), and its default device
+`daudio_wp_daudioplus_neev23_us` isn't among this head unit's input devices, so
+holding TUNE doesn't open Launchpad. The TUNE service only waits for its device;
+it never starts conditioning. A report collected while pressing and holding TUNE
+inward (key 17) for at least 800 ms would let a later change add an
+exact-identity `knob.conf` entry.
+
+**Battery temperature:** both reports show `com.hkmc.micom.cluster` /
+`com.hkmc.cluster.IClusterService` present with an unchanged contract:
+`addNavigationClusterListener` 37, `requestBatteryInfoReq()` 109 and
+`removeNavigationClusterListener` 38. Launchpad reads it with the same listener
+callback and array layout as the other profiles. As on CEEV US 260507, the warm
+notice uses 20°C / 68°F and the pending timeout is two minutes.
 
 No report, firmware, raw logs, or disassembly are included.
 
