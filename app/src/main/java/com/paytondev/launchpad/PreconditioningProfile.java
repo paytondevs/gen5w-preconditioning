@@ -103,6 +103,12 @@ final class PreconditioningProfile {
     // both framework files byte-identical to EV6 US 260507, so it reuses those hashes.
     // Only the device and the market in the software string differ.
     static final String EV6_CVEV_CA_260507_SOFTWARE = "CVEV.CAN.0000.V015.012.260507";
+    // CVEV CA 260903 (CA 2022 EV6 Long Range AWD): same device, newer software with its own
+    // framework files, captured on 2026-12-05; the five HEV/BCM transactions and the cluster
+    // contract match the other profiles.
+    static final String EV6_CVEV_CA_260903_SOFTWARE = "CVEV.CAN.0000.V016.010.260903";
+    static final String EV6_CVEV_CA_260903_FRAMEWORK_SHA256 = "bb996960b89e37ebe8cc206841c70e5f53aa8121e9ccb46c8c433c01fe727bbb";
+    static final String EV6_CVEV_CA_260903_SERVICE_SHA256 = "9b8bee4f7a8111c78d89c93186f2bcdf4e7175115a8895ce62251319b0cc6190";
 
     static boolean supportsDevice(int sdk, String device) {
         return sdk == 19 && (IONIQ5_NEEV23_US_DEVICE.equals(device) || IONIQ5_NEEV_US_DEVICE.equals(device) || EV6_DEVICE.equals(device)
@@ -115,7 +121,7 @@ final class PreconditioningProfile {
     // Ioniq 6 and every newer port use the Ioniq 5 two minutes.
     // The timeout and warm threshold are keyed on device, so EV6 251120 and 241120 (same
     // device) get the EV6's five minutes and 20°C, and NEEV US 240822 gets the Ioniq 5 two
-    // minutes and 21°C. The EV6 CVEV KR and CVEV CA are their own devices, so as new ports
+    // minutes and 21°C. EV6 CVEV KR and EV6 CVEV CA are their own devices, so as new ports
     // they get the two minutes and 21°C.
     static final long IONIQ5_ACTIVATION_TIMEOUT_MS = 2 * 60 * 1000L;
     static long activationTimeoutMs(String device) {
@@ -186,6 +192,9 @@ final class PreconditioningProfile {
                 && EV6_CVEV_KR_SERVICE_SHA256.equals(serviceHash);
         }
         if (EV6_CVEV_CA_DEVICE.equals(device)) {
+            if (EV6_CVEV_CA_260903_SOFTWARE.equals(software)
+                && EV6_CVEV_CA_260903_FRAMEWORK_SHA256.equals(frameworkHash)
+                && EV6_CVEV_CA_260903_SERVICE_SHA256.equals(serviceHash)) return true;
             if (EV6_CVEV_CA_260507_SOFTWARE.equals(software)
                 && EV6_FRAMEWORK_SHA256.equals(frameworkHash)
                 && EV6_SERVICE_SHA256.equals(serviceHash)) return true;
