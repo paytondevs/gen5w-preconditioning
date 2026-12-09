@@ -14,7 +14,8 @@ The cars and head-unit software versions below are **verified ports**: Launchpad
 | --- | --- | --- | --- | --- | --- | --- |
 | Hyundai IONIQ 5 | 2023–2024 | US | NEEV23 (`wp_daudioplus_neev23_us`) | ✅ | ✅ | ✅ supported |
 | Hyundai IONIQ 5 | 2022 | US | NEEV (`wp_daudioplus_neev_us`) | ⚠️ see below | ✅ | ✅ supported |
-| Hyundai IONIQ 5 | 2022 | CA | NEEV CA (`wp_daudioplus_neev_ca`) | ✅ | ✅ | ✅ supported |
+| Hyundai IONIQ 5 | 2022, 2024 | CA | NEEV CA (`wp_daudioplus_neev_ca`) | ✅ | ✅ | ✅ supported |
+| Hyundai IONIQ 6 | 2024–2025 | US | CEEV (`wp_daudioplus_ceev_us`) | ✅ | ✅ | ✅ supported |
 | Kia EV6 | 2022 | CA | CVEV CA (`wp_daudioplus_cvev_ca`) | ✅ | ✅ | ✅ supported |
 
 ### older software versions
@@ -35,7 +36,8 @@ The cars and head-unit software versions below are **verified ports**: Launchpad
 | vehicle | model years | market | head unit | preconditioning | battery temperature | status |
 | --- | --- | --- | --- | --- | --- | --- |
 | Hyundai IONIQ 5 | 2022–2024 | US | NEEV (`wp_daudioplus_neev_us`) or NEEV23 (`wp_daudioplus_neev23_us`) | ✅ | ✅ | ✅ supported |
-| Kia EV6 | 2023 | US | CVEV (`wp_daudioplus_cvev_us`) | ✅ | ✅ | ✅ supported |
+| Kia EV6 | 2022–2023 | US | CVEV (`wp_daudioplus_cvev_us`) | ✅ | ✅ | ✅ supported |
+| Kia EV6 | 2022 | CA | CVEV CA (`wp_daudioplus_cvev_ca`) | ✅ | ✅ | ✅ supported |
 | Hyundai IONIQ 6 | 2023 | US | CEEV (`wp_daudioplus_ceev_us`) | ✅ | ✅ | ✅ supported |
 
 </details>
@@ -46,6 +48,9 @@ The cars and head-unit software versions below are **verified ports**: Launchpad
 | vehicle | model years | market | head unit | preconditioning | battery temperature | status |
 | --- | --- | --- | --- | --- | --- | --- |
 | Hyundai IONIQ 5 | 2023–2024 | US | NEEV23 (`wp_daudioplus_neev23_us`) | ✅ | ✅ | ✅ supported |
+| Hyundai IONIQ 5 | 2023 | CA | NEEV CA (`wp_daudioplus_neev_ca`) | ✅ | ✅ | ✅ supported |
+| Hyundai IONIQ 6 | 2023 | US | CEEV (`wp_daudioplus_ceev_us`) | ✅ | ✅ | ✅ supported |
+| Kia EV6 | 2023–2024 | CA | CVEV CA (`wp_daudioplus_cvev_ca`) | ✅ | ✅ | ✅ supported |
 
 </details>
 
@@ -54,8 +59,8 @@ The cars and head-unit software versions below are **verified ports**: Launchpad
 
 | vehicle | model years | market | head unit | preconditioning | battery temperature | status |
 | --- | --- | --- | --- | --- | --- | --- |
-| Kia EV6 | 2023 | US | CVEV (`wp_daudioplus_cvev_us`) | ✅ | ✅ | ✅ supported |
-| Hyundai IONIQ 5 | 2024 | US | NEEV23 (`wp_daudioplus_neev23_us`) | ✅ | ✅ | ✅ supported |
+| Kia EV6 | 2022–2023 | US | CVEV (`wp_daudioplus_cvev_us`) | ✅ | ✅ | ✅ supported |
+| Hyundai IONIQ 5 | 2022, 2024 | US | NEEV (`wp_daudioplus_neev_us`) or NEEV23 (`wp_daudioplus_neev23_us`) | ✅ | ✅ | ✅ supported |
 
 </details>
 
@@ -78,13 +83,17 @@ The cars and head-unit software versions below are **verified ports**: Launchpad
 </details>
 
 - **NEEV US on 260903: preconditioning ⚠️.** On the car this profile comes from, Launchpad recognizes the head unit and shows the battery temperature, but **Start** stays unavailable: the car reports battery conditioning as not enabled even with Winter Mode on, and its EV settings have no Battery conditioning item. Launchpad sends nothing to the car in that state. Holding TUNE opens Launchpad.
-- **CVEV CA on 260903: TUNE shortcut ❌.** Holding TUNE doesn't open Launchpad on this head unit, because its porting kit report recorded no TUNE press. Preconditioning and battery temperature work as listed; open it from NEMESIS Manager instead, where it's on the home screen as **Precondition** (NEMESIS 1.16 or newer) or under **Packages → Precondition → Launch**. A porting kit report taken while holding TUNE would let us add the shortcut.
+- **CEEV US on 260903: TUNE shortcut ❌.** Holding TUNE doesn't open Launchpad on this software, because its porting kit reports didn't confirm a TUNE push-in hold. Preconditioning and battery temperature work as listed; open it from NEMESIS Manager instead, where it's on the home screen as **Precondition** (NEMESIS 1.16 or newer) or under **Packages → Precondition → Launch**. A porting kit report taken while pressing and holding the TUNE knob inward would let us add the shortcut.
+- **CVEV CA on 260903: TUNE shortcut ❌.** Holding TUNE doesn't open Launchpad on this head unit, because its porting kit report recorded no TUNE press. Preconditioning and battery temperature work as listed; open it from NEMESIS Manager instead, as above. A porting kit report taken while holding TUNE would let us add the shortcut.
 - **NEEV KR on 260902: TUNE shortcut ❌.** Holding TUNE doesn't open Launchpad on this head unit, because its porting kit report recorded no TUNE press. Preconditioning and battery temperature work as listed; open it from NEMESIS Manager instead, where it's on the home screen as **Precondition** (NEMESIS 1.16 or newer) or under **Packages → Precondition → Launch**. A porting kit report taken while holding TUNE would let us add the shortcut.
+- **CVEV CA on 260507: TUNE shortcut ❌.** Holding TUNE doesn't open Launchpad on this head unit, because its porting kit report recorded no TUNE press. Preconditioning and battery temperature work as listed; open it from NEMESIS Manager instead, as above. A porting kit report taken while holding TUNE would let us add the shortcut.
+- **NEEV CA on 260206: TUNE shortcut ❌.** Holding TUNE doesn't open Launchpad on this software, because its porting kit report recorded no TUNE hold. Preconditioning and battery temperature work as listed; open it from NEMESIS Manager instead, where it's on the home screen as **Precondition** (NEMESIS 1.16 or newer) or under **Packages → Precondition → Launch**. A porting kit report taken while holding TUNE would let us add the shortcut.
+- **CVEV CA on 260206: TUNE shortcut ❌.** Holding TUNE doesn't open Launchpad on this head unit, because its porting kit report recorded no TUNE press. Preconditioning and battery temperature work as listed; open it from NEMESIS Manager instead, as above. A porting kit report taken while holding TUNE would let us add the shortcut.
 - **NEEV US on 240822: preconditioning ⚠️, TUNE shortcut ❌.** On a 2021 IONIQ 5 AWD with this software, Launchpad recognizes the head unit, but **Start** stays unavailable: the car reports battery conditioning as off in its EV settings (raw 0), and the owner found no battery conditioning item in the EV settings, only Winter Mode, which was already on. Launchpad sends no command to the car in that state. Holding TUNE doesn't open Launchpad on this software, because its porting kit reports didn't confirm a TUNE hold; open it from NEMESIS Manager instead, as above. Battery temperature works as listed.
 - **Other model years with the same head unit and software** will probably work, but haven't been tested.
 - **Unlisted vehicles and software versions** can still run Precondition after holding through the first-startup warning for 3 seconds (re-prompted if your head-unit firmware changes). Launchpad sends nothing to the car until you accept the warning.
 - **Overriding a disabled Start button:** if **Start** is disabled (for example on cars that report conditioning `raw 0` in EV settings or while not READY), you can hold **Start** for 3 seconds to force-send a manual request anyway.
-- **EV6 owners** can follow the [EV6 guide](EV6-QUICK-START.md). On the CA EV6 (260903) and KR EV6 (260902) the pending timeout is two minutes and the warm notice is at 21°C / 70°F.
+- **EV6 owners** can follow the [EV6 guide](EV6-QUICK-START.md). On the KR EV6 (260902) and CA EV6 (260903, 260507, 260206) the pending timeout is two minutes and the warm notice is at 21°C / 70°F.
 
 ## car not listed or needs a vehicle-specific fix? run the vehicle porting kit
 
@@ -343,6 +352,51 @@ fast chargers as route stops. What 0 means is not established.
 
 No report, firmware, raw logs, or disassembly are included.
 
+### NEEV US 251120 profile
+
+Vehicle: **US 2022 Hyundai Ioniq 5 Limited AWD**
+([port request #63](../../issues/63)).
+
+The profile requires Android API 19, the NEEV US device `wp_daudioplus_neev_us`,
+and `ro.build.product=NEEV.USA.0000.V014.011.251120` (build `KVT49L`; the
+settings screen shows `ro.build.product2`, `NEEV.USA.S5W_M.V014.011.251120`). A
+read-only porting kit report (kit 2.0.0) collected on 2026-11-15 found both
+framework files byte-identical to the NEEV23 US 251120 profile, so it requires
+those same two fingerprints:
+
+| File | SHA-256 |
+| --- | --- |
+| `/system/framework/automotive.odex` | `adf81f0967b6ea400bea54b70ea0bba65bce98b10da19f9765ee8fe80efe17c1` |
+| `/system/framework/automotive-service.odex` | `f6dd0c443217ac2f15437d9843f4cff53b63d9aa74e88b28ca0f934dd68d22ab` |
+
+The existing NEEV US checks (260903, 260507 and 240822) and the NEEV23 US
+251120 check are unchanged; this profile is a separate exact match on the NEEV
+US device, and its software string doesn't unlock another software version's
+files or the NEEV23 US device. The report shows `com.hkmc.micom.hev` /
+`com.hkmc.hev.IHEVService` and `com.hkmc.micom.bcm` / `com.hkmc.bcm.IBCMService`
+present, and every transaction Launchpad uses keeps its code: HEV 3
+`getHEVStatus`, 62 `setBattCondEvStation`, 65 `setBattCondRouteDis`, 66
+`setBattCondRemainTime`, and BCM 109 `getBattCondIndSta`. No command or enum
+remapping was made. Status reads use the same `getHEVStatus` ID arguments as the
+other profiles (94 enabled, 44 ready, 115 failure).
+
+**TUNE:** holding TUNE during the kit run recorded four holds of key 17 (up to
+2.1 s) on the main `daudio_wp_daudioplus_neev_us` input device (`likely_knob`,
+`event1`), not its `_can` or `_knob` devices, the same device and key as NEEV US
+260507 and 260903. `knob.conf` selects that device on the exact NEEV US 251120
+identity (API 19, `wp_daudioplus_neev_us`, `NEEV.USA.0000.V014.011.251120`) with
+key 17 and the original 800 ms hold.
+
+**Battery temperature:** the report shows `com.hkmc.micom.cluster` /
+`com.hkmc.cluster.IClusterService` present with an unchanged contract:
+`addNavigationClusterListener` 37, `requestBatteryInfoReq()` 109 and
+`removeNavigationClusterListener` 38. Launchpad reads it with the same listener
+callback and array layout as the other profiles. As on the other NEEV US
+releases, the warm notice uses 21°C / 70°F and the pending timeout is two
+minutes.
+
+No report, firmware, raw logs, or disassembly are included.
+
 ### NEEV CA 260903 profile
 
 Vehicle: **CA 2022 Hyundai Ioniq 5 Preferred Long Range AWD**.
@@ -383,6 +437,60 @@ battery temperature reading showed a sensible value, a manual **Start** and
 remains the source for the interface evidence above; the car test confirms the
 profile on the car, not the transaction table.
 
+**Additional 2024 reports:** three read-only porting kit reports (kit 2.0.0)
+from 2024 Canadian cars — two **CA 2024 Hyundai Ioniq 5 Preferred Long Range
+RWD** reports collected on 2026-11-22 ([port request #72](../../issues/72),
+with the second report also recording push-in TUNE key 17 on
+`daudio_wp_daudioplus_neev_ca`) and one **CA 2024 Hyundai Ioniq 5 Ultimate
+Package AWD** report collected on 2026-11-24
+([port request #75](../../issues/75)) — confirmed the exact same Android API
+19, device `wp_daudioplus_neev_ca`, software `NEEV.CAN.0000.V016.010.260903`,
+both firmware fingerprints, and HEV, BCM, and cluster transaction codes, so
+those 2024 models match this profile unchanged.
+
+No report, firmware, raw logs, or disassembly are included.
+
+### NEEV CA 260206 profile
+
+Vehicle: **CA 2023 Hyundai Ioniq 5 Preferred Long Range RWD**
+([port request #65](../../issues/65)).
+
+The profile requires Android API 19, the NEEV CA device `wp_daudioplus_neev_ca`,
+and `ro.build.product=NEEV.CAN.0000.V015.011.260206` (build `KVT49L`; the
+settings screen shows `ro.build.product2`, `NEEV.CAN.S5W_M.V015.011.260206`). A
+read-only porting kit report (kit 2.0.0) collected on 2026-11-17 found both
+framework files byte-identical to the NEEV23 US 260206 profile above
+(`301b134d…6614703e` and `efb949ec…46d542549`), so it requires those same two
+fingerprints. The NEEV CA 260903 check (its own software and the 260903 hashes)
+is unchanged; this is a separate exact match on the same device, and neither
+hash pair can be mixed with the other. The NEEV CA 260206 software string
+doesn't unlock the NEEV US or NEEV23 US devices, and the NEEV23 US 260206
+string doesn't unlock this one. The report shows `com.hkmc.micom.hev` /
+`com.hkmc.hev.IHEVService` and `com.hkmc.micom.bcm` / `com.hkmc.bcm.IBCMService`
+present, and every transaction Launchpad uses keeps its code: HEV 3
+`getHEVStatus`, 62 `setBattCondEvStation`, 65 `setBattCondRouteDis`, 66
+`setBattCondRemainTime`, and BCM 109 `getBattCondIndSta`. No command or enum
+remapping was made. Status reads use the same `getHEVStatus` ID arguments as the
+other profiles (94 enabled, 44 ready, 115 failure).
+
+**TUNE:** no TUNE shortcut on this software. The kit's key capture recorded no
+held key (`likely_knob=none`; TUNE wasn't held during the run, with only
+touchscreen events and brief presses of key 5 on `daudio_wp_daudioplus_neev_ca`),
+so `knob.conf` has no entry for this identity (its NEEV CA entry matches only
+`NEEV.CAN.0000.V016.010.260903`), and its default device
+`daudio_wp_daudioplus_neev23_us` isn't among this head unit's input devices
+(`daudio_wp_daudioplus_neev_ca` and its `_can` and `_knob` devices), so holding
+TUNE doesn't open Launchpad. The TUNE service only waits for its device; it
+never starts conditioning. A report collected while holding TUNE would let a
+later change add an exact-identity `knob.conf` entry.
+
+**Battery temperature:** the report shows `com.hkmc.micom.cluster` /
+`com.hkmc.cluster.IClusterService` present with an unchanged contract:
+`addNavigationClusterListener` 37, `requestBatteryInfoReq()` 109 and
+`removeNavigationClusterListener` 38. Launchpad reads it with the same listener
+callback and array layout as the other profiles. As on NEEV CA 260903, the warm
+notice uses 21°C / 70°F and the pending timeout is two minutes.
+
 No report, firmware, raw logs, or disassembly are included.
 
 ### CEEV US 260507 (Ioniq 6) profile
@@ -421,6 +529,102 @@ the original 800 ms hold.
 `removeNavigationClusterListener` 38. Launchpad reads it with the same listener
 callback and array layout as the other profiles. The warm notice uses the 20°C /
 68°F default, and the pending timeout is two minutes, the same as the Ioniq 5.
+
+No report, firmware, raw logs, or disassembly are included.
+
+### CEEV US 260206 profile
+
+Vehicle: **US 2023 Hyundai Ioniq 6 Limited AWD**
+([port request #70](../../issues/70)).
+
+The profile requires Android API 19, the CEEV US device `wp_daudioplus_ceev_us`,
+and `ro.build.product=CEEV.USA.0000.V015.011.260206` (build `KVT49L`; the
+settings screen shows `ro.build.product2` / `ro.build.product3`,
+`CEEV.USA.S5W_M.V015.011.260206`), plus both fingerprints from a read-only
+porting kit report (kit 2.0.0) collected on 2026-11-21:
+
+| File | SHA-256 |
+| --- | --- |
+| `/system/framework/automotive.odex` | `0eee07a43891c97ee87721965014d22611b5f49785a2e959b891a7e6f8c70681` |
+| `/system/framework/automotive-service.odex` | `f2d869607dae1440607e5b5b12f77077d4dc747838adf93ed31e9b1c741e07ed` |
+
+These framework files differ from the CEEV US 260507 ones and from every other
+profile's. The CEEV US 260507 check (its own software and hashes) is unchanged;
+this profile is a separate exact match on the same device, and neither hash pair
+can be mixed with the other. The report shows `com.hkmc.micom.hev` /
+`com.hkmc.hev.IHEVService` and `com.hkmc.micom.bcm` / `com.hkmc.bcm.IBCMService`
+present, and every transaction Launchpad uses keeps its code: HEV 3
+`getHEVStatus`, 62 `setBattCondEvStation`, 65 `setBattCondRouteDis`, 66
+`setBattCondRemainTime`, and BCM 109 `getBattCondIndSta`. No command or enum
+remapping was made. Status reads use the same `getHEVStatus` ID arguments as the
+other profiles (94 enabled, 44 ready, 115 failure).
+
+**TUNE:** holding TUNE during the kit run recorded one hold of key 17 (3.7 s) on
+the main `daudio_wp_daudioplus_ceev_us` input device (event1), not its `_can` or
+`_knob` devices, as on CEEV US 260507. `knob.conf` selects that device on this
+exact identity (API 19, `wp_daudioplus_ceev_us`,
+`CEEV.USA.0000.V015.011.260206`), with key 17 and the original 800 ms hold.
+
+**Battery temperature:** the report shows `com.hkmc.micom.cluster` /
+`com.hkmc.cluster.IClusterService` present with an unchanged contract:
+`addNavigationClusterListener` 37, `requestBatteryInfoReq()` 109 and
+`removeNavigationClusterListener` 38. Launchpad reads it with the same listener
+callback and array layout as the other profiles. As on the CEEV US device's
+260507 release, the warm notice uses 20°C / 68°F and the pending timeout is two
+minutes.
+No report, firmware, raw logs, or disassembly are included.
+
+### CEEV US 260903 (Ioniq 6) profile
+
+Vehicles: **US 2024 Hyundai Ioniq 6 SEL**
+([port request #67](../../issues/67)) and **US 2025 Hyundai Ioniq 6 SE RWD**
+([port request #68](../../issues/68)).
+
+The profile requires Android API 19, the CEEV US device `wp_daudioplus_ceev_us`,
+and `ro.build.product=CEEV.USA.0000.V016.010.260903` (build `KVT49L`; the
+settings screen shows `ro.build.product2` / `ro.build.product3`,
+`CEEV.USA.S5W_M.V016.010.260903`), plus both fingerprints from read-only porting
+kit reports (kit 2.0.0) collected on 2026-11-18 and 2026-11-19:
+
+| File | SHA-256 |
+| --- | --- |
+| `/system/framework/automotive.odex` | `c2d3ae2375ed96f951f4eb4f29f15424d58779c18148a6ab08e491703ea96f2e` |
+| `/system/framework/automotive-service.odex` | `c06c9dc292371a7614ff037755b8e62d9fe4afa05141f1f6688f9c37bc722664` |
+
+The two reports came from two cars of different model years and trims, and gave
+the same identity, the same two fingerprints and the same transaction tables.
+These framework files differ from the CEEV US 260507 ones and from every other
+profile's. The CEEV US 260507 check (its own software and hashes) is unchanged;
+this profile is a separate exact match on the same device, and neither hash pair
+can be mixed with the other. The reports show `com.hkmc.micom.hev` /
+`com.hkmc.hev.IHEVService` and `com.hkmc.micom.bcm` /
+`com.hkmc.bcm.IBCMService` present, and every transaction Launchpad uses keeps
+its code: HEV 3 `getHEVStatus`, 62 `setBattCondEvStation`, 65
+`setBattCondRouteDis`, 66 `setBattCondRemainTime`, and BCM 109
+`getBattCondIndSta`. No command or enum remapping was made. Status reads use the
+same `getHEVStatus` ID arguments as the other profiles (94 enabled, 44 ready,
+115 failure).
+
+**TUNE:** no TUNE shortcut on this software, because neither porting kit report
+confirmed a TUNE push-in hold. On the main `daudio_wp_daudioplus_ceev_us` input
+device, key 23 is the TUNE rocker toggle and key 17 is the TUNE push-in press
+(as on CEEV US 260507). The first report (#67) recorded eight holds of key 23
+and no key 17 events; the second report (#68) recorded one 4.6-second hold of
+key 23 and a single 508 ms tap of key 17 (below the 800 ms hold threshold).
+`knob.conf` therefore has no entry for `CEEV.USA.0000.V016.010.260903` (its CEEV
+US entry matches only `CEEV.USA.0000.V015.012.260507`), and its default device
+`daudio_wp_daudioplus_neev23_us` isn't among this head unit's input devices, so
+holding TUNE doesn't open Launchpad. The TUNE service only waits for its device;
+it never starts conditioning. A report collected while pressing and holding TUNE
+inward (key 17) for at least 800 ms would let a later change add an
+exact-identity `knob.conf` entry.
+
+**Battery temperature:** both reports show `com.hkmc.micom.cluster` /
+`com.hkmc.cluster.IClusterService` present with an unchanged contract:
+`addNavigationClusterListener` 37, `requestBatteryInfoReq()` 109 and
+`removeNavigationClusterListener` 38. Launchpad reads it with the same listener
+callback and array layout as the other profiles. As on CEEV US 260507, the warm
+notice uses 20°C / 68°F and the pending timeout is two minutes.
 
 No report, firmware, raw logs, or disassembly are included.
 
@@ -529,6 +733,21 @@ pending request; stop it and confirm Off first. Public APKs should be built and
 signed through the maintainer's release process. Local test keys differ from the
 upstream key and do not establish cross-signed update compatibility.
 
+A read-only porting kit report (kit 2.0.0), collected on 2026-11-15 from a
+**US 2022 Kia EV6 Wind AWD** ([port request #62](../../issues/62)), shows the
+same Android API 19, device `wp_daudioplus_cvev_us`, software
+`CVEV.USA.0000.V015.012.260507` (settings screen `ro.build.product3`,
+`CV_E.USA.S5W_M.V015.012.260507`), and both framework SHA-256 fingerprints,
+with the build that ran the kit already accepting the car
+(`matches_existing_profile=yes`). Its HEV, BCM and cluster services, the five
+HEV/BCM transactions (`3 getHEVStatus`, `62 setBattCondEvStation`, `65
+setBattCondRouteDis`, `66 setBattCondRemainTime`, `109 getBattCondIndSta`),
+and the battery temperature contract (`37 addNavigationClusterListener`, `109
+requestBatteryInfoReq`, `38 removeNavigationClusterListener`) are unchanged,
+and holding TUNE recorded key 17 on `daudio_wp_daudioplus_cvev_us`
+(`likely_knob`, 1.9 s hold), matching the existing `knob.conf` entry, so the
+profile is unchanged.
+
 ### EV6 US 251120 profile
 
 Vehicle: **US 2023 Kia EV6 Wind**
@@ -556,6 +775,13 @@ present, and every transaction Launchpad uses keeps its code: HEV 3
 `setBattCondRemainTime`, and BCM 109 `getBattCondIndSta`. No command or enum
 remapping was made. Status reads use the same `getHEVStatus` ID arguments as the
 other profiles (94 enabled, 44 ready, 115 failure).
+
+A second read-only porting kit report (kit 2.0.0), collected on 2026-11-17 from
+a **US 2022 Kia EV6 Wind AWD** for [port request #50](../../issues/50), shows
+the same API, device, software and both fingerprints, and the build that ran the
+kit already accepted the car (`matches_existing_profile=yes`). Its HEV, BCM and
+cluster services, the five transactions above and the battery temperature
+contract are unchanged, so the profile is unchanged.
 
 Holding TUNE during the kit run recorded key 17 on the main
 `daudio_wp_daudioplus_cvev_us` input device, as on EV6 260507. `knob.conf`
@@ -775,6 +1001,97 @@ unit's input devices (`daudio_wp_daudioplus_cvev_ca` and its `_can` and `_knob`
 devices), so holding TUNE doesn't open Launchpad. The TUNE service only waits
 for its device; it never starts conditioning. A report collected while holding
 TUNE would let a later change add an exact-identity `knob.conf` entry.
+**Battery temperature:** the report shows `com.hkmc.micom.cluster` /
+`com.hkmc.cluster.IClusterService` present with an unchanged contract:
+`addNavigationClusterListener` 37, `requestBatteryInfoReq()` 109 and
+`removeNavigationClusterListener` 38. Launchpad reads it with the same listener
+callback and array layout as the other profiles. The timeout and warm threshold
+are keyed on device, and this device isn't the US EV6 one: the pending timeout
+is the two minutes every new port uses, and the warm notice uses 21°C / 70°F
+(the US EV6 device uses five minutes and 20°C / 68°F).
+
+No report, firmware, raw logs, or disassembly are included.
+
+### EV6 CA 260507 profile
+
+Vehicle: **CA 2022 Kia EV6 GT-Line**
+([port request #85](../../issues/85)), the first Canadian-market EV6 head unit in
+this project.
+
+The profile requires Android API 19, device `wp_daudioplus_cvev_ca`, and
+`ro.build.product=CVEV.CAN.0000.V015.012.260507` (build `KVT49L`; the settings
+screen shows `ro.build.product3`, `CV_E.CAN.S5W_M.V015.012.260507`, and
+`ro.build.product2` is `CVEV.CAN.S5W_M.V015.012.260507`). A read-only porting
+kit report (kit 2.0.0) collected on 2026-12-04 found both framework files
+byte-identical to the EV6 US 260507 profile above
+(`b9e7e02b…662774a` and `8af745b4…f23b8062`), so it requires those same two
+fingerprints. Only the device and the market in the software string differ from
+EV6 US 260507; the software string doesn't unlock the US EV6 device, and the US
+EV6 string doesn't unlock this one. The report shows `com.hkmc.micom.hev` /
+`com.hkmc.hev.IHEVService` and `com.hkmc.micom.bcm` / `com.hkmc.bcm.IBCMService`
+present, and every transaction Launchpad uses keeps its code: HEV 3
+`getHEVStatus`, 62 `setBattCondEvStation`, 65 `setBattCondRouteDis`, 66
+`setBattCondRemainTime`, and BCM 109 `getBattCondIndSta`. No command or enum
+remapping was made. Status reads use the same `getHEVStatus` ID arguments as the
+other profiles (94 enabled, 44 ready, 115 failure).
+
+**TUNE:** no TUNE shortcut on this head unit. The kit's key capture recorded no
+key events (`likely_knob=none`; TUNE wasn't held during the run), so there is
+no record of which input device and key code TUNE uses here. `knob.conf` has no
+entry for this identity, and its default device
+`daudio_wp_daudioplus_neev23_us` isn't among this head unit's input devices
+(`daudio_wp_daudioplus_cvev_ca` and its `_can` and `_knob` devices), so holding
+TUNE doesn't open Launchpad. The TUNE service only waits for its device; it
+never starts conditioning. A report collected while holding TUNE would let a
+later change add an exact-identity `knob.conf` entry.
+**Battery temperature:** the report shows `com.hkmc.micom.cluster` /
+`com.hkmc.cluster.IClusterService` present with an unchanged contract:
+`addNavigationClusterListener` 37, `requestBatteryInfoReq()` 109 and
+`removeNavigationClusterListener` 38. Launchpad reads it with the same listener
+callback and array layout as the other profiles. The timeout and warm threshold
+are keyed on device, and this device isn't the US EV6 one: the pending timeout
+is the two minutes every new port uses, and the warm notice uses 21°C / 70°F
+(the US EV6 device uses five minutes and 20°C / 68°F).
+
+No report, firmware, raw logs, or disassembly are included.
+
+### EV6 CA 260206 profile
+
+Vehicle: **CA 2023 Kia EV6 GT-Line 2 AWD**
+([port request #66](../../issues/66)); another owner also reported the same
+software (`CV_E.CAN.S5W_M.V015.011.260206`) on a **CA 2024 Kia EV6 Land AWD**.
+
+The profile requires Android API 19, device `wp_daudioplus_cvev_ca`, and
+`ro.build.product=CVEV.CAN.0000.V015.011.260206` (build `KVT49L`; the settings
+screen shows `ro.build.product3`, `CV_E.CAN.S5W_M.V015.011.260206`, and
+`ro.build.product2` is `CVEV.CAN.S5W_M.V015.011.260206`), plus both fingerprints
+from a read-only porting kit report (kit 2.0.0) collected on 2026-11-19:
+
+| File | SHA-256 |
+| --- | --- |
+| `/system/framework/automotive.odex` | `347d05034e6b25e38f8d0446a6e9f02f4c8f5b786c09e583a500235613514c18` |
+| `/system/framework/automotive-service.odex` | `80bc04d04822464cfedb8878592f04eab8b16351be7aef6c70ff1ec9aa14d021` |
+
+These framework files differ from every other profile's, including the EV6 US
+and EV6 KR ones, and no profile accepts another's hashes. This is a separate
+device from the US EV6 (`wp_daudioplus_cvev_us`), so the EV6 US checks are
+unchanged. The report shows `com.hkmc.micom.hev` / `com.hkmc.hev.IHEVService`
+and `com.hkmc.micom.bcm` / `com.hkmc.bcm.IBCMService` present, and every
+transaction Launchpad uses keeps its code: HEV 3 `getHEVStatus`, 62
+`setBattCondEvStation`, 65 `setBattCondRouteDis`, 66 `setBattCondRemainTime`,
+and BCM 109 `getBattCondIndSta`. No command or enum remapping was made. Status
+reads use the same `getHEVStatus` ID arguments as the other profiles (94
+enabled, 44 ready, 115 failure).
+
+**TUNE:** no TUNE shortcut on this head unit. The kit's key capture recorded no
+key events (`likely_knob=none`; TUNE wasn't held during the run), so there is no
+record of which input device and key code TUNE uses here. `knob.conf` has no
+entry for this identity, and its default device `daudio_wp_daudioplus_neev23_us`
+isn't among this head unit's input devices (`daudio_wp_daudioplus_cvev_ca` and
+its `_can` and `_knob` devices), so holding TUNE doesn't open Launchpad. The
+TUNE service only waits for its device; it never starts conditioning. A report
+collected while holding TUNE would let a later change add an exact-identity
+`knob.conf` entry.
 
 **Battery temperature:** the report shows `com.hkmc.micom.cluster` /
 `com.hkmc.cluster.IClusterService` present with an unchanged contract:
