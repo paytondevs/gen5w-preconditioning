@@ -14,7 +14,7 @@ The cars and head-unit software versions below are **verified ports**: Launchpad
 | --- | --- | --- | --- | --- | --- | --- |
 | Hyundai IONIQ 5 | 2023–2024 | US | NEEV23 (`wp_daudioplus_neev23_us`) | ✅ | ✅ | ✅ supported |
 | Hyundai IONIQ 5 | 2022 | US | NEEV (`wp_daudioplus_neev_us`) | ⚠️ see below | ✅ | ✅ supported |
-| Hyundai IONIQ 5 | 2022 | CA | NEEV CA (`wp_daudioplus_neev_ca`) | ✅ | ✅ | ✅ supported |
+| Hyundai IONIQ 5 | 2022, 2024 | CA | NEEV CA (`wp_daudioplus_neev_ca`) | ✅ | ✅ | ✅ supported |
 
 ### older software versions
 
@@ -380,6 +380,17 @@ battery temperature reading showed a sensible value, a manual **Start** and
 **Stop** both worked, and holding TUNE opened Launchpad. The porting kit report
 remains the source for the interface evidence above; the car test confirms the
 profile on the car, not the transaction table.
+
+**Additional 2024 reports:** three read-only porting kit reports (kit 2.0.0)
+from 2024 Canadian cars — two **CA 2024 Hyundai Ioniq 5 Preferred Long Range
+RWD** reports collected on 2026-11-22 ([port request #72](../../issues/72),
+with the second report also recording push-in TUNE key 17 on
+`daudio_wp_daudioplus_neev_ca`) and one **CA 2024 Hyundai Ioniq 5 Ultimate
+Package AWD** report collected on 2026-11-24
+([port request #75](../../issues/75)) — confirmed the exact same Android API
+19, device `wp_daudioplus_neev_ca`, software `NEEV.CAN.0000.V016.010.260903`,
+both firmware fingerprints, and HEV, BCM, and cluster transaction codes, so
+those 2024 models match this profile unchanged.
 
 No report, firmware, raw logs, or disassembly are included.
 
