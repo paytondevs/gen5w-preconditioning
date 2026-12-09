@@ -53,7 +53,7 @@ The cars and head-unit software versions below are **verified ports**: Launchpad
 
 | vehicle | model years | market | head unit | preconditioning | battery temperature | status |
 | --- | --- | --- | --- | --- | --- | --- |
-| Kia EV6 | 2023 | US | CVEV (`wp_daudioplus_cvev_us`) | ✅ | ✅ | ✅ supported |
+| Kia EV6 | 2022–2023 | US | CVEV (`wp_daudioplus_cvev_us`) | ✅ | ✅ | ✅ supported |
 | Hyundai IONIQ 5 | 2024 | US | NEEV23 (`wp_daudioplus_neev23_us`) | ✅ | ✅ | ✅ supported |
 
 </details>
@@ -580,6 +580,13 @@ present, and every transaction Launchpad uses keeps its code: HEV 3
 `setBattCondRemainTime`, and BCM 109 `getBattCondIndSta`. No command or enum
 remapping was made. Status reads use the same `getHEVStatus` ID arguments as the
 other profiles (94 enabled, 44 ready, 115 failure).
+
+A second read-only porting kit report (kit 2.0.0), collected on 2026-11-17 from
+a **US 2022 Kia EV6 Wind AWD** for [port request #50](../../issues/50), shows
+the same API, device, software and both fingerprints, and the build that ran the
+kit already accepted the car (`matches_existing_profile=yes`). Its HEV, BCM and
+cluster services, the five transactions above and the battery temperature
+contract are unchanged, so the profile is unchanged.
 
 Holding TUNE during the kit run recorded key 17 on the main
 `daudio_wp_daudioplus_cvev_us` input device, as on EV6 260507. `knob.conf`
