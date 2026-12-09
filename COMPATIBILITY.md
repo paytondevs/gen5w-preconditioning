@@ -34,7 +34,7 @@ The cars and head-unit software versions below are **verified ports**: Launchpad
 | vehicle | model years | market | head unit | preconditioning | battery temperature | status |
 | --- | --- | --- | --- | --- | --- | --- |
 | Hyundai IONIQ 5 | 2022–2024 | US | NEEV (`wp_daudioplus_neev_us`) or NEEV23 (`wp_daudioplus_neev23_us`) | ✅ | ✅ | ✅ supported |
-| Kia EV6 | 2023 | US | CVEV (`wp_daudioplus_cvev_us`) | ✅ | ✅ | ✅ supported |
+| Kia EV6 | 2022–2023 | US | CVEV (`wp_daudioplus_cvev_us`) | ✅ | ✅ | ✅ supported |
 | Hyundai IONIQ 6 | 2023 | US | CEEV (`wp_daudioplus_ceev_us`) | ✅ | ✅ | ✅ supported |
 
 </details>
@@ -537,6 +537,21 @@ Closing the app is not Stop. Do not update or uninstall during an active or
 pending request; stop it and confirm Off first. Public APKs should be built and
 signed through the maintainer's release process. Local test keys differ from the
 upstream key and do not establish cross-signed update compatibility.
+
+A read-only porting kit report (kit 2.0.0), collected on 2026-11-15 from a
+**US 2022 Kia EV6 Wind AWD** ([port request #62](../../issues/62)), shows the
+same Android API 19, device `wp_daudioplus_cvev_us`, software
+`CVEV.USA.0000.V015.012.260507` (settings screen `ro.build.product3`,
+`CV_E.USA.S5W_M.V015.012.260507`), and both framework SHA-256 fingerprints,
+with the build that ran the kit already accepting the car
+(`matches_existing_profile=yes`). Its HEV, BCM and cluster services, the five
+HEV/BCM transactions (`3 getHEVStatus`, `62 setBattCondEvStation`, `65
+setBattCondRouteDis`, `66 setBattCondRemainTime`, `109 getBattCondIndSta`),
+and the battery temperature contract (`37 addNavigationClusterListener`, `109
+requestBatteryInfoReq`, `38 removeNavigationClusterListener`) are unchanged,
+and holding TUNE recorded key 17 on `daudio_wp_daudioplus_cvev_us`
+(`likely_knob`, 1.9 s hold), matching the existing `knob.conf` entry, so the
+profile is unchanged.
 
 ### EV6 US 251120 profile
 
